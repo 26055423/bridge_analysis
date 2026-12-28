@@ -51,6 +51,15 @@ Frida 捕获：
 
 完整 record、source32、签名、preF、R128 在 [`native_test/terminal_hmac_kat.json`](native_test/terminal_hmac_kat.json)，原始捕获在 [`native_test/hmac_probe.log`](native_test/hmac_probe.log)。
 
+另外，终端 record 与当前 `build_trade_record` 同参数构造的 800B record 对比，除了 request_id 外还差这几个终端会填写的字段：
+
+- 偏移 500–501：终端为 `02 01`，native builder 默认 `00 00`；
+- 偏移 508 `placed_type`：终端 `1`，native `0`；
+- 偏移 560 `deviation`：终端 `100`，native `0`；
+- 偏移 600 `expert_id`：终端 `6416`，native `0`。
+
+这不解释本次“连上就关闭”，因为下面使用终端有效 record 模板的测试仍然关闭；但实际的原生下单 builder 应确认这些字段是否需要补齐。
+
 也就是说，`WINDOWS_6416_NOTES.md` 里把 helper 的 `rcx` 当成 HMAC key、`r8` 当成 message 的标注是反的。就标准 HMAC 语义而言，**32B source32 是 key，800B record 是 message**；`source32` 不应被称为“HMAC message”。
 
 ## 原生 command 108 测试
