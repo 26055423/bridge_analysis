@@ -6,9 +6,13 @@
 
 preF 不是客户端本地生成的；它是服务器 s252 明文字段 `s252[788:916]`。`s252 = startup_decrypt(f.payload)`（默认 `STARTUP_KEY`，T 流密码 RVA `0xfa1520`）；F 只做 `R128 = F_D(preF)`。详见 [PREF_DYNAMIC_FINDINGS.md](PREF_DYNAMIC_FINDINGS.md) 第 0 节。
 
+2026-12-29 原生连接测试暴露了一个新的关键结论：终端 6416 的有效 command 108 是 `HMAC-SHA256(key=32B source32, msg=800B record)`，而当前 Tongpin 提交 `ab36e4e` 把它改成了反向；隔离终端 KAT 和进程内修正测试见 [NATIVE_CONNECT_FINDINGS.md](NATIVE_CONNECT_FINDINGS.md)。即使修正方向，原生 108 仍被服务端关闭，第二个阻塞项尚未解决。
+
 ## 文件
 
 - `PREF_DYNAMIC_FINDINGS.md` — 2026-12-29 动态定位报告（第 0 节为最新定论）
+- `NATIVE_CONNECT_FINDINGS.md` — 2026-12-29 原生 6416 连接测试、终端 HMAC KAT 与 review
+- `native_test/` — 原生连接测试脚本、Frida 捕获、终端 HMAC KAT
 - `analysis_capture/` — Frida 捕获、s252 密文/明文、两次会话校验数据与脚本
 - `REVIEW_PROMPT.md` — 审阅提示词（先读这个）
 - `NATIVE_6416_KDF_STATUS.md` — KDF 状态汇总（最新几节最重要；2026-12-29 结论见 `PREF_DYNAMIC_FINDINGS.md`）

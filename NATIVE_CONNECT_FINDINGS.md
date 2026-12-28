@@ -1,0 +1,134 @@
+# MetaTrader 5 build 6416 原生连接测试（2026-12-29）
+
+范围：验证原生 `MT5Session` 的登录、同步、行情、历史、command 108 交易，并用隔离终端抓取一条终端侧有效 108 的 HMAC 证据。所有测试脚本、日志和已知答案都在 `native_test/`。**未修改 `D:\Projects\Tongpin` 下的任何代码或文档**；测试中的修复仅做进程内 monkey-patch。
+
+## 结论
+
+- **原生登录、同步、行情订阅可用**：使用 build 6416 profile、raw access point 和 Frida/KDF 验证通过。
+- **当前 Tongpin 提交 `ab36e4e` 的 command 108 HMAC 方向是反的**。隔离终端抓到的有效 108 证明正确公式是：
+
+  ```text
+  HMAC-SHA256(key = 32-byte source32, message = 800-byte trade record)
+  ```
+
+  不是当前代码里的 `HMAC(key = record, message = source32)`。旧代码的 HMAC 方向反而是正确的，提交 `ab36e4e` 把它改反了；对应的单元测试也把错误方向写成了断言。
+- **仅把方向改回来仍不能原生交易**。在进程内改回正确方向后，使用终端抓到的有效 800B record、压缩/不压缩、订阅 symbol、以及终端实际连接的 `116.62.120.28:1950`，command 108 仍然全部是 `ConnectionError: server closed the connection`。因此还存在第二个独立问题；当前不能认为原生交易已实现。
+- 终端账户在同一时间段能从终端成功发送 AAPL 市价单（服务端返回 `Market closed`，无成交），说明账户/交易权限本身没有问题；问题在原生会话或 108 的会话/报文路径。
+- native command 102 历史请求目前返回 `ValueError: invalid bar header bounds`（EURUSD 1 小时范围），需要另查。
+
+## 环境
+
+- 账户：`10014273545`，`MetaQuotes-Demo`，build `6416`，`native_profile_6416.json`。
+- 原生登录测试端点：`194.164.179.214:443`、`116.62.120.28:1950`（后者是隔离终端当前实际建立的 1950 连接）。
+- 终端探针：`D:\Projects\mt5_6416_probe\terminal64.exe`（build 6416），独立 portable 数据目录；未附加到运行中的实时终端（PID 15580）。
+- 终端侧 Frida hook：
+  - `0xfa2040`：HMAC-SHA256 helper，捕获 800B record、32B source32、输出。
+  - `0xfa1810`：F KDF，捕获 preF、R128。
+  - `0xfa1f20`：32B SHA 输出，捕获 source32。
+- 账户临时限流：多次失败 108 后，服务器一度拒绝该账户/来源登录；等待后恢复过。最后一次历史重试时登录再次被拒。账户在最近一次成功核验时为 0 positions / 0 orders；失败 108 和终端 `Market closed` 请求都没有留下持仓或挂单。
+
+## 终端侧有效 108 的 HMAC 证据
+
+终端探针用 MQL5 脚本发送 `AAPL` exchange buy 1.0，终端日志：
+
+```text
+06:31:32.801 Trades '10014273545': exchange buy 1 AAPL at market
+06:31:32.994 Trades '10014273545': failed exchange buy 1 AAPL at market [Market closed]
+```
+
+Frida 捕获：
+
+- F KDF：`preF = a78a6b26...`，`D = 85cdc01d...`（与密码派生一致），`R128 = 22fe21ae...`。
+- `source32 = SHA256(R128 || D) = 7a104f67de7f71d688920a45ab0904307960a7d7237ec68f388f3760724c61a9`。
+- HMAC helper 参数：
+  - `rcx = 0x270c64d3502`，长度 `0x320`：内容是可解析的 800B record（`AAPL` 在偏移 288，100000000 volume units 在偏移 352，`trade_type=4`，`login=10014273545`）。
+  - `r8 = 0x7b89ffb2f0`，长度 `0x20`：即上面的 `source32`。
+- 实际输出签名：`032dd4f44185337b3ebfb39ba7e78ff65716f912d88c4c3e77df775cacabbf91`。
+- 验证结果：
+  - `HMAC(key=source32, msg=record)` 与输出一致：**True**。
+  - `HMAC(key=record, msg=source32)` 与输出一致：**False**。
+  - `source32` 与终端 1F20 输出一致：**True**。
+
+完整 record、source32、签名、preF、R128 在 [`native_test/terminal_hmac_kat.json`](native_test/terminal_hmac_kat.json)，原始捕获在 [`native_test/hmac_probe.log`](native_test/hmac_probe.log)。
+
+也就是说，`WINDOWS_6416_NOTES.md` 里把 helper 的 `rcx` 当成 HMAC key、`r8` 当成 message 的标注是反的。就标准 HMAC 语义而言，**32B source32 是 key，800B record 是 message**；`source32` 不应被称为“HMAC message”。
+
+## 原生 command 108 测试
+
+以下测试都使用 build 6416 profile 和账户 `10014273545`：
+
+| 测试 | HMAC | record | 传输 | 结果 |
+|---|---|---|---|---|
+| 当前代码（提交 `ab36e4e`）发 volume=0 / 平不存在仓位 / 远价 pending | 当前反向 | `build_trade_record` | 压缩 | server closed |
+| 进程内改回 `HMAC(key=source32,msg=record)` | 正确 | 原生记录 | 压缩 | server closed |
+| 同上，使用终端抓到的 800B 有效 record（只改 request_id） | 正确 | 终端 record | 压缩 | server closed |
+| 同上 | 正确 | 终端 record | 不压缩 | server closed |
+| 同上，先订阅 AAPL | 正确 | 终端 record | 压缩 | server closed |
+| 同上，连终端当前 1950 端点 | 正确 | 终端 record | 压缩 | server closed |
+
+对照测试：
+
+- 原生读取：`quote` 订阅 EURUSD 成功收到 bid/ask，说明登录后的加密通道和客户端发送路径本身可用。
+- 原生历史：command 102 的 EURUSD 请求失败在 `ValueError: invalid bar header bounds`（解析器认为 bar container header 的 size 字段为负）；尚未用 XAUUSD/更早时间范围复测。
+- 终端侧：同一账户、同一 build、终端发送 AAPL 1.0 市价单，服务端返回 `Market closed`，说明终端侧 108 签名被服务端接受。
+
+所以，**把 HMAC 方向改回正确后仍有第二个阻塞项**。目前已经排除：record 布局（用终端有效 record）、压缩标志（两种都试）、symbol 订阅、443/1950 端点、以及读取命令的会话加密。剩余嫌疑：
+
+1. 原生会话的 32B `source32` 虽然本地公式已验证，但服务端实际使用的 HMAC key 可能不是这个值（需要一次服务端可验证的来源对照）。
+2. 原生 v2 登录/sync 没有开启终端侧的 trade permission / flag（终端 108 分支有 `flag & 1`；当前原生固定发 TLV 85 + HMAC）。
+3. 最终 108 payload 的 838 字节布局/前缀/TLV，或者 108 需要走的连接/会话状态与当前 `make_signed_trade_payload` 不同。
+4. 终端在登录后还发送了当前 v2_template 中没有的某条命令，或交易走单独连接/会话；终端当时同时存在 443 和 1950 两条 TCP 连接。
+
+## Review 发现（针对用户新提交）
+
+### A. 必须修正：HMAC 方向（当前代码是错的）
+
+- `mt5native.py:1477` 注释写 `HMAC key = 800-byte record, msg = source32`，方向反了。
+- `mt5native.py:1481` 当前：
+  ```python
+  sig = hmac.new(record, trade_key, hashlib.sha256).digest()
+  ```
+  应为：
+  ```python
+  sig = hmac.new(trade_key, record, hashlib.sha256).digest()
+  ```
+- `mt5native.py:1656` 说“source32 ... is the HMAC message”；实际它是 HMAC key。
+- `native_sign.py:66-82` 的 `sign_record` / `signed_trade_payload` 也是 `record` 作 key、`source32` 作 message；与终端证据相反。
+- `tests/test_mt5native.py:83` 断言 `hmac.new(rec, key, ...)`，当前测试通过只是因为断言跟着错误实现走；应改为 `hmac.new(key, rec, ...)`。
+- 旧实现（提交前的 `hmac.new(trade_key, record, ...)`）方向是对的。提交 `ab36e4e` 不是修复，而是回归。
+
+注意：**该修正还不足以让原生交易工作**（见上）。先不要把它当成完整修复。
+
+### B. 第二个阻塞项：原生 108 仍被服务端关闭
+
+当前代码在原生会话上发 command 108 一律被关闭；即使 HMAC 方向修正、使用终端有效 record、改压缩/不压缩/端点/订阅，仍然关闭。涉及的可能方向见上。下一步应抓取终端实际发送的 108 最终 payload（838B 前缀/TLV 是否与当前实现一致）以及终端登录后的 trade permission/连接选择，再与原生会话逐项对照。
+
+### C. 历史 command 102
+
+`history_bars("EURUSD", now-3600, now, max_bars=5)` 解析失败：`ValueError: invalid bar header bounds`。这可能是 6416 的 bar 响应布局/时段语义问题，也可能与请求范围有关；服务器限流恢复后用 XAUUSD 和过去月份复测。
+
+### D. 文档/CLI 陈旧（未修改，仅记录）
+
+- `Tongpin/bridge/native_mt5/README.md` 仍写 6416 `trade_key` 未解决、不能发送 108；与当前已接入的 preF/source32 代码矛盾。
+- `native_trade.py` 的 `new_session()` 和 `own_native_login.py` 不设置 `session.v2_template`；只有 `native_session.py` 设置。直接跑 README 的 CLI 仍走旧握手，不能用于本次 6416 原生测试。
+- `send_trade` 的 “auth TLV 27 missing” 错误文案对 6416 已不适用。
+
+## 产物
+
+- [`native_test/terminal_hmac_kat.json`](native_test/terminal_hmac_kat.json) — 终端有效 108 record/source32/signature KAT
+- [`native_test/hmac_probe.log`](native_test/hmac_probe.log) — 完整 Frida 捕获
+- [`native_test/hmac_probe.js`](native_test/hmac_probe.js)、[`native_test/attach_hmac.py`](native_test/attach_hmac.py) — 终端 HMAC/F/1F20 hook
+- [`native_test/native_probe_order.mq5`](native_test/native_probe_order.mq5) — 终端侧触发 108 的 MQL5 脚本
+- [`native_test/test_fixed_trade.py`](native_test/test_fixed_trade.py) — 进程内修正 HMAC 方向 + 原生 108
+- [`native_test/test_terminal_record_template.py`](native_test/test_terminal_record_template.py) — 用终端有效 record 模板测试
+- [`native_test/test_uncompressed_template.py`](native_test/test_uncompressed_template.py) — 不压缩测试
+- [`native_test/test_subscribed_template.py`](native_test/test_subscribed_template.py) — 先订阅再发 108
+- [`native_test/test_trade_1950.py`](native_test/test_trade_1950.py) — 终端实际 1950 端点测试
+- [`native_test/test_native_read.py`](native_test/test_native_read.py) — 登录/行情/历史只读测试
+
+## 下一步
+
+1. 在用户确认后，把 HMAC 方向和对应测试/文档改回 `HMAC(key=source32, msg=record)`，并把 `terminal_hmac_kat.json` 纳入 6416 的 HMAC 已知答案测试。仅此不保证 108 成功。
+2. 继续抓终端：最终 108 payload（前缀、TLV 长度、是否带其他字段）、登录后的 trade permission/分支 flag、108 实际走的 TCP 连接；与原生 v2 会话逐字段对照。
+3. 在服务端限流恢复后，用一次最小、非执行的 108 验证原生 `source32` 是否被接受；不要连续盲发 108。
+4. 复测 command 102 历史，定位 `invalid bar header bounds`。
