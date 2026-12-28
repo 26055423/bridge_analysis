@@ -13,19 +13,21 @@
 
   不是当前代码里的 `HMAC(key = record, message = source32)`。旧代码的 HMAC 方向反而是正确的，提交 `ab36e4e` 把它改反了；对应的单元测试也把错误方向写成了断言。
 - **仅把方向改回来仍不能原生交易**。在进程内改回正确方向后，使用终端抓到的有效 800B record、压缩/不压缩、订阅 symbol、以及终端实际连接的 `116.62.120.28:1950`，command 108 仍然全部是 `ConnectionError: server closed the connection`。因此还存在第二个独立问题；当前不能认为原生交易已实现。
+- **XAUUSD 复测（市场开盘）也不能解决**：`116.62.120.28:1950` 的 build 6416 端点登录成功，实时报价 XAUUSD bid/ask = 3592.93/3593.72，说明市场是开的；原生发送 0.01 lot XAUUSD 市价单（使用正确 HMAC、终端同款 `placed_type=1`/`deviation=100`/`expert_id=6416`、`fill_policy=1`）仍然在收到 TradeResult 前 `server closed the connection`，没有成交/持仓。可见问题不是“市场休市”，也不是 AAPL/FX 特例。
 - 终端账户在同一时间段能从终端成功发送 AAPL 市价单（服务端返回 `Market closed`，无成交），说明账户/交易权限本身没有问题；问题在原生会话或 108 的会话/报文路径。
+- **端点变化**：`194.164.179.214:443` 现在 251 challenge 宣告 server build **6418**（6416 profile 会报 `unexpected 251 challenge payload`）；`116.62.120.28:1950` 仍宣告 build 6416。继续测 6416 时应使用 1950 端点，或更新 profile/代码到 6418。
 - native command 102 历史请求目前返回 `ValueError: invalid bar header bounds`（EURUSD 1 小时范围），需要另查。
 
 ## 环境
 
 - 账户：`10014273545`，`MetaQuotes-Demo`，build `6416`，`native_profile_6416.json`。
-- 原生登录测试端点：`194.164.179.214:443`、`116.62.120.28:1950`（后者是隔离终端当前实际建立的 1950 连接）。
+- 原生登录测试端点：`194.164.179.214:443`（测试期间升到 build 6418）、`116.62.120.28:1950`（测试期间为 build 6416，隔离终端当前实际建立的 1950 连接）。
 - 终端探针：`D:\Projects\mt5_6416_probe\terminal64.exe`（build 6416），独立 portable 数据目录；未附加到运行中的实时终端（PID 15580）。
 - 终端侧 Frida hook：
   - `0xfa2040`：HMAC-SHA256 helper，捕获 800B record、32B source32、输出。
   - `0xfa1810`：F KDF，捕获 preF、R128。
   - `0xfa1f20`：32B SHA 输出，捕获 source32。
-- 账户临时限流：多次失败 108 后，服务器一度拒绝该账户/来源登录；等待后恢复过。最后一次历史重试时登录再次被拒。账户在最近一次成功核验时为 0 positions / 0 orders；失败 108 和终端 `Market closed` 请求都没有留下持仓或挂单。
+- 账户临时限流：多次失败 108 后，服务器一度拒绝该账户/来源登录；等待后恢复过。XAUUSD 复测前最后一次只读登录/行情成功，持仓 0、挂单 0；XAUUSD 108 在收到结果前被断连，没有产生持仓，也未能留下订单。
 
 ## 终端侧有效 108 的 HMAC 证据
 
@@ -74,6 +76,7 @@ Frida 捕获：
 | 同上 | 正确 | 终端 record | 不压缩 | server closed |
 | 同上，先订阅 AAPL | 正确 | 终端 record | 压缩 | server closed |
 | 同上，连终端当前 1950 端点 | 正确 | 终端 record | 压缩 | server closed |
+| 1950 端点，XAUUSD 0.01 市价单（市场开盘，实时报价 3592.93/3593.72） | 正确 | 原生 XAUUSD record（placed_type=1, deviation=100, expert_id=6416, fill_policy=1） | 压缩 | server closed，无 TradeResult |
 
 对照测试：
 
@@ -133,6 +136,7 @@ Frida 捕获：
 - [`native_test/test_uncompressed_template.py`](native_test/test_uncompressed_template.py) — 不压缩测试
 - [`native_test/test_subscribed_template.py`](native_test/test_subscribed_template.py) — 先订阅再发 108
 - [`native_test/test_trade_1950.py`](native_test/test_trade_1950.py) — 终端实际 1950 端点测试
+- [`native_test/test_xauusd_trade.py`](native_test/test_xauusd_trade.py) — 1950 端点 XAUUSD 市价单测试（含自动平仓逻辑）
 - [`native_test/test_native_read.py`](native_test/test_native_read.py) — 登录/行情/历史只读测试
 
 ## 下一步
