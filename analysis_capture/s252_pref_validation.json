@@ -1,0 +1,26 @@
+{
+  "s252_len": 3561,
+  "preF_offset": 788,
+  "preF_size": 128,
+  "tlv_value_offsets": {
+    "1_certificate": 985,
+    "28": 2356,
+    "35": 3201
+  },
+  "sessions": [
+    {
+      "tid": 44860,
+      "T_call_retRva": 71718964,
+      "s252_len": 3561,
+      "s252_table": "0x7ff6c9722060",
+      "preF": "73e84a6d1f2bd80d0513d97a72c1cf69bd4e8d7e49ef0cc87da8527f7598eef1c4d3a43f6e8cb35a717716bd29aa0f930fea2f12e4e6e7339de4d7f9d317d95ab0257173583c20765abb2ffc28b3ec88aa25acec3c735b5417f91f868239e3168ac996d6737c627dd6f9eb4f3b95a10c22b71a46ee775c4eefa6bdce43fc195f"
+    },
+    {
+      "tid": 44860,
+      "T_call_retRva": 71718964,
+      "s252_len": 3561,
+      "s252_table": "0x7ff6c9722060",
+      "preF": "8250e0913c2f7c3e31d29a0eb29e10a639b3d31a7510de8081d54629c924c9c1319307b7078aaf6fa146310ab83d03070c078e3877ee2cd8b01a2b3feefc686c7acc6aff55a9b92ad76356956b72025cf865d259d082cde2cedc2b134655ae7601d405b292cea65bd17db977020930b114177ff19ab852353467b098709fd655"
+    }
+  ]
+}

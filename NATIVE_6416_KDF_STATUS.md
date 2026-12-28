@@ -1,6 +1,8 @@
 # build 6416 native 交易签名 — KDF 状态汇总
 
-（截至 goal round 43 / 2026-12-28）
+（截至 goal round 43 / 2026-12-28；2026-12-29 更新）
+
+> **2026-12-29 更新（已定论）**：preF 不是客户端从 D/S1/S2/K1/K2/session_key 本地生成的，而是服务器 s252 明文字段 `s252[788:916]`。`s252 = startup_decrypt(f.payload)`（T 流密码 RVA `0xfa1520`，默认 `STARTUP_KEY`）；F 只负责 `R128 = F_D(preF)`。详见 [PREF_DYNAMIC_FINDINGS.md](PREF_DYNAMIC_FINDINGS.md) 第 0 节。下面“未解决：R128 的派生”里关于“找本地 preF 生成公式”的表述已被此结论取代；D/S1/S2/K1/K2/session_key 等仍是相关量，但不是 preF 的来源。
 
 ## 已完全确认的签名（gdb 动态验证）
 

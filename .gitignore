@@ -1,0 +1,8 @@
+# Credentials and large local analysis-only files
+pw.txt
+terminal64.exe
+terminal64_full_disasm.txt
+
+# Python
+__pycache__/
+*.pyc

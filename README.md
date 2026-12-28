@@ -2,10 +2,16 @@
 
 给审阅 agent 的材料包。先读 `REVIEW_PROMPT.md`。
 
+## 最新结论（2026-12-29）
+
+preF 不是客户端本地生成的；它是服务器 s252 明文字段 `s252[788:916]`。`s252 = startup_decrypt(f.payload)`（默认 `STARTUP_KEY`，T 流密码 RVA `0xfa1520`）；F 只做 `R128 = F_D(preF)`。详见 [PREF_DYNAMIC_FINDINGS.md](PREF_DYNAMIC_FINDINGS.md) 第 0 节。
+
 ## 文件
 
+- `PREF_DYNAMIC_FINDINGS.md` — 2026-12-29 动态定位报告（第 0 节为最新定论）
+- `analysis_capture/` — Frida 捕获、s252 密文/明文、两次会话校验数据与脚本
 - `REVIEW_PROMPT.md` — 审阅提示词（先读这个）
-- `NATIVE_6416_KDF_STATUS.md` — KDF 状态汇总（最新几节最重要）
+- `NATIVE_6416_KDF_STATUS.md` — KDF 状态汇总（最新几节最重要；2026-12-29 结论见 `PREF_DYNAMIC_FINDINGS.md`）
 - `WINDOWS_6416_NOTES.md` — 详细实验笔记（round-by-round）
 - `DISASM_140FA_HELPERS.txt` — 0x140fa0000–0x140fb0000 反汇编（T/F/1F20/HMAC 等 helper）
 - `DISASM_EXTRA.txt` — 0x141b20000–0x141b30000、0x14446d000–0x14446e000、0x1461e7d00–0x1461e7e00 反汇编
@@ -23,6 +29,8 @@
 ## 脱敏
 
 原笔记里的明文 password 与 MCP token 已替换成 `<REDACTED-password>` / `<REDACTED-token>`。
+
+`pw.txt`、`terminal64.exe`、`terminal64_full_disasm.txt` 已放入 `.gitignore`，不会进入 Git。
 
 ## 快速查地址
 

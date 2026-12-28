@@ -1,0 +1,21 @@
+{"event": "init", "base": "0x7ff68e480000", "module": "terminal64.exe", "size": "169025536"}
+{"event": "fhooked", "addr": "0x7ff68f421810"}
+{"event": "hooked1f20", "addr": "0x7ff68f421f20"}
+{"event": "1F20", "tid": 43236, "ctx": "0xbfd1dfaf20", "out": "0x29d76e42cb0", "r8": 26, "r9": -857447418, "msgIdx": -1, "msgHex": "", "ret": "0x7ff68f421cee"}
+{"event": "CODEDUMP", "tag": "1F20_26", "ret": "0x7ff68f421cee", "start": "0x7ff68f41ecee", "size": 16384, "prot": "r-x"}
+{"event": "1F20", "tid": 40728, "ctx": "0xbfd3dfeda8", "out": "0xbfd3dff650", "r8": 4, "r9": -1879436150, "msgIdx": 28, "msgHex": "09b0e5540200000045006e005100620044002100310061004d005100000000000000000000000000000000000000000000000000000000000000000000000000", "ret": "0x7ff6926fbb86"}
+{"event": "CODEDUMP", "tag": "1F20_4", "ret": "0x7ff6926fbb86", "start": "0x7ff6926f8b86", "size": 16384, "prot": "r-x"}
+{"event": "1F20", "tid": 40728, "ctx": "0xbfd3dfe070", "out": "0xbfd3dfee34", "r8": 16, "r9": 128, "msgIdx": 48, "msgHex": "85cdc01dcfd78424773a4d84298156e55802bee09650b330408e5b6bcd3e4b213223aa19e0b990d8a00d4cccef517daa0000ffff5bf76091f67f0000ec32997a", "ret": "0x7ff6926fbc64"}
+{"event": "CODEDUMP", "tag": "1F20_16", "ret": "0x7ff6926fbc64", "start": "0x7ff6926f8c64", "size": 16384, "prot": "r-x"}
+{"event": "1F20_OUT", "tid": 40728, "r8": 16, "out": "cb68888a9b977a7418cb263500961079f444ad9e1311672118312d2455e1593b"}
+{"event": "1F20", "tid": 40728, "ctx": "0xbfd3dff1c0", "out": "0xbfd3dff7e0", "r8": 4, "r9": -1879436150, "msgIdx": 28, "msgHex": "09b0e5540200000045006e005100620044002100310061004d005100cfa58ec4b7019933164f1bfeffffffffe09d6f029d02000010190000ffffffff00000000", "ret": "0x7ff6928e5b91"}
+{"event": "CODEDUMP", "tag": "1F20_4", "ret": "0x7ff6928e5b91", "start": "0x7ff6928e2b91", "size": 16384, "prot": "r-x"}
+{"event": "1F20", "tid": 40728, "ctx": "0xbfd3dff230", "out": "0xbfd3dff760", "r8": 16, "r9": 96, "msgIdx": 48, "msgHex": "85cdc01dcfd78424773a4d84298156e55802bee09650b330408e5b6bcd3e4b2154a15443faf0e4baa268d79b64a3ba1e00000000000000000000000000000000", "ret": "0x7ff6928e5c65"}
+{"event": "CODEDUMP", "tag": "1F20_16", "ret": "0x7ff6928e5c65", "start": "0x7ff6928e2c65", "size": 16384, "prot": "r-x"}
+{"event": "1F20_OUT", "tid": 40728, "r8": 16, "out": "e0c7b38c5ecc9e020f28c698b0d62f7bed9a6a53b7ef5e6d1d9c117864f39844"}
+{"event": "F_KDF_IN", "tid": 40728, "buf": "0xbfd3dfed70", "len": 128, "key": "0xbfd3dfedf0", "keyLen": 32, "keyHex": "85cdc01dcfd78424773a4d84298156e55802bee09650b330408e5b6bcd3e4b21", "preF": "9a37d641abd6cc7b82eeae14c1a6e62eeec7ee833c266a3020cfb58cc32eea194f2dd259908622de94664bf6ff75e03ebee0591556d5aae22d07b5fb624419dac75ce80b6c501d9632f3a71f6c212f02d4f5d3e7724e6a6053c102536be1ada44c2e7a9695f3e8b055de6e5570784fdd047c082c51cf8cc13c4dc00defee652f", "ret": "0x7ff6928e5d36"}
+{"event": "CODEDUMP", "tag": "KDF_F", "ret": "0x7ff6928e5d36", "start": "0x7ff6928e0d36", "size": 28672, "prot": "r-x"}
+{"event": "F_KDF_OUT", "tid": 40728, "len": 128, "R128": "1f5021b2bb54968b70529526fce41ae568376b4d25aab3aa50619fac9a2f9312d1313fb6b8e12898c1a8f839e0f52bfb2820c72cfd7322380fbcd7dbaae496e098c8f40eb613c9d73f9fe73424cc58168e2360540f8c6bfaf3201e3e4b48816a65379401f09f9fbc725145a70e8981e9317a32c4936e0e7d3d87682635c35ca9"}
+{"event": "1F20", "tid": 40728, "ctx": "0xbfd3dfe5f0", "out": "0xbfd3dff740", "r8": 32, "r9": -1984634816, "msgIdx": 32, "msgHex": "85cdc01dcfd78424773a4d84298156e55802bee09650b330408e5b6bcd3e4b2165379401f09f9fbc725145a70e8981e9317a32c4936e0e7d3d87682635c35ca9", "ret": "0x7ff68f421cee"}
+{"event": "CODEDUMP", "tag": "1F20_32", "ret": "0x7ff68f421cee", "start": "0x7ff68f41ecee", "size": 16384, "prot": "r-x"}
+{"event": "1F20_OUT", "tid": 40728, "r8": 32, "out": "47d469c30db0de17eae68dd31572fb61ff5790f9618ae040c53b8e31805b418b"}
