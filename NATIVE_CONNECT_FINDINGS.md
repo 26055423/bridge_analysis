@@ -125,6 +125,17 @@ Frida 捕获：
 - `native_trade.py` 的 `new_session()` 和 `own_native_login.py` 不设置 `session.v2_template`；只有 `native_session.py` 设置。直接跑 README 的 CLI 仍走旧握手，不能用于本次 6416 原生测试。
 - `send_trade` 的 “auth TLV 27 missing” 错误文案对 6416 已不适用。
 
+## Follow-up（07:00–07:20）：终端 XAUUSD 成功、真实 LZO、s252 会话差异
+
+- 终端侧 0.01 lot XAUUSD 市价单成交并自动平仓：buy 3595.30、sell 3594.77，余额 99999.74，最终 0 positions / 0 orders。这说明市场、账户、终端签名和交易路径都正常。
+- 抓到了终端 XAUUSD 108 的完整明文和压缩 envelope：
+  - 明文均 **838 字节**，帧 flags=3（FINAL|COMPRESSED）；
+  - 终端使用真实 LZO 压缩，open envelope 189B、close envelope 212B。
+- 用终端有效的 AAPL Market-closed 108 envelope，将签名替换为**当前原生会话 source32 的 HMAC**、request_id 换成新值，验证解压结果完全一致后，经原生会话发送：仍然 `server closed`。因此“原生用 LZO-store / 未压缩”不是唯一阻塞项，真实 LZO 也不足以通过。
+- 尝试用终端新的 hello/auth/sync 替换 profile 模板、并更新 K1/S2 后，登录/同步仍成功，但原生 `s252` 头部字段 `offset 12` 始终为 `0`；终端对应字段为 `2`。K1/S2 的更新没有改变该字段。目前不知道它具体代表什么（可能与会话认证模式/终端权限有关），但这是原生与终端在服务端响应上的稳定差异。
+- 原生 source32 的本地公式仍与终端 KAT 一致；由于 108 始终被关闭，还缺少服务端侧的直接验证。
+- 当前 443 接入点已升到 **build 6418**；`116.62.120.28:1950` 仍为 build 6416。XAUUSD 终端交易走 1950。
+
 ## 产物
 
 - [`native_test/terminal_hmac_kat.json`](native_test/terminal_hmac_kat.json) — 终端有效 108 record/source32/signature KAT
@@ -138,10 +149,19 @@ Frida 捕获：
 - [`native_test/test_trade_1950.py`](native_test/test_trade_1950.py) — 终端实际 1950 端点测试
 - [`native_test/test_xauusd_trade.py`](native_test/test_xauusd_trade.py) — 1950 端点 XAUUSD 市价单测试（含自动平仓逻辑）
 - [`native_test/test_native_read.py`](native_test/test_native_read.py) — 登录/行情/历史只读测试
+- [`native_test/frame_probe.js`](native_test/frame_probe.js)、[`native_test/attach_frames.py`](native_test/attach_frames.py) — 终端 send 帧、s252、HMAC 捕获
+- [`native_test/frames_xauusd.log`](native_test/frames_xauusd.log)、[`native_test/frames_aapl.log`](native_test/frames_aapl.log) — 终端 XAUUSD/AAPL 帧捕获
+- [`native_test/terminal_xauusd_108_open.bin`](native_test/terminal_xauusd_108_open.bin)、[`terminal_xauusd_108_close.bin`](native_test/terminal_xauusd_108_close.bin)、[`terminal_aapl_108_0.bin`](native_test/terminal_aapl_108_0.bin) — 终端 838B 明文
+- [`native_test/terminal_xauusd_108_open_enc.bin`](native_test/terminal_xauusd_108_open_enc.bin)、[`terminal_xauusd_108_close_enc.bin`](native_test/terminal_xauusd_108_close_enc.bin)、[`terminal_aapl_108_0_enc.bin`](native_test/terminal_aapl_108_0_enc.bin) — 真实 LZO envelope
+- [`native_test/native_s252.bin`](native_test/native_s252.bin)、[`native_test/terminal_xauusd_sync.bin`](native_test/terminal_xauusd_sync.bin) — 原生 s252 / 终端 sync 对照
+- [`native_test/test_real_lzo_patch.py`](native_test/test_real_lzo_patch.py) — 真实 LZO envelope + 原生签名测试
+- [`native_test/test_fresh_auth_lzo_patch.py`](native_test/test_fresh_auth_lzo_patch.py)、[`native_test/test_fresh_template_lzo_patch.py`](native_test/test_fresh_template_lzo_patch.py) — 新 auth/hello/sync 测试
+- [`native_test/test_k1_auth.py`](native_test/test_k1_auth.py)、[`native_test/test_fresh_auth_k1_s252.py`](native_test/test_fresh_auth_k1_s252.py)、[`native_test/test_fresh_k1s2_s252.py`](native_test/test_fresh_k1s2_s252.py) — K1/S2/s252 对照
+- [`native_test/native_probe_xauusd.mq5`](native_test/native_probe_xauusd.mq5)、[`native_test/native_probe_aapl.mq5`](native_test/native_probe_aapl.mq5) — 终端探针脚本
 
 ## 下一步
 
 1. 在用户确认后，把 HMAC 方向和对应测试/文档改回 `HMAC(key=source32, msg=record)`，并把 `terminal_hmac_kat.json` 纳入 6416 的 HMAC 已知答案测试。仅此不保证 108 成功。
-2. 继续抓终端：最终 108 payload（前缀、TLV 长度、是否带其他字段）、登录后的 trade permission/分支 flag、108 实际走的 TCP 连接；与原生 v2 会话逐字段对照。
+2. 继续抓终端：最终 108 payload 已证明与原生 838B 结构一致；当前优先确认终端 s252 `offset 12=2` 与原生 `offset 12=0` 的含义，并定位终端 auth 中依赖新 challenge 的字段（K1/S2 更新未改变该字段；可能存在客户端证书/签名或终端会话认证模式差异）。
 3. 在服务端限流恢复后，用一次最小、非执行的 108 验证原生 `source32` 是否被接受；不要连续盲发 108。
 4. 复测 command 102 历史，定位 `invalid bar header bounds`。
