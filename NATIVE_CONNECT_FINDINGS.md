@@ -218,6 +218,7 @@ Frida 捕获：
   - **profile 字段本身可用**：terminal auth 只把 `[0:8]`、`[56:72]`、`[72:80]`、`[96:268]` 换成 profile auth 的对应值，仍得到 `s252 3489B / flag=2 full`。这排除了“profile 的这些字段必然无效”的假设。
   - **静态 auth 的字段计算本身确认正确**：在静态测试的 `_login_v2` 注入点写出实际发送前的 auth，校验到 `auth[8:24]` 等于 `challenge_response(S1)`、`auth[24:56]` 等于完整 SHA256(D||S1)；但服务器仍在收到 252 前关闭。因此不是“full hash 没算对”或“字段没替换”，剩余问题在 auth 请求的其他服务端绑定/生成路径。
   - 下一步要直接抓 terminal.auth 请求的生成路径（或服务端对该 auth 的校验路径），而不是继续猜字段。当前无法把静态 auth 独立提升到 full。
+- **Windows CryptoAPI 签名排查**：在 terminal 登录的 HELLO→AUTH 生成窗口内 hook `BCryptSignHash`、`CryptSignHashW/A`、`CryptSignMessage`、`NCryptSignHash`，没有观察到任何 sign 调用；较宽的 crypto hook 只看到证书链/公钥验证（`BCryptImportKeyPair`/`BCryptVerifySignature`，多为 CRYPT32 验证服务器证书）。因此 auth 中尚未解释的绑定**不是**这些 Windows 签名 API 直接产生的；更可能在 terminal 内部实现或服务端会话状态。下一步需要用 Stalker/内存写跟踪定位 auth 268B 的生成函数。
 - 因此目前还剩 **hello/auth 的新鲜度或配对校验**（以及可能的其他服务端状态）没有复现；不能把“改成 32B hash”当作 standalone 已完成。下一步需要隔离：同一新 hello 下，terminal auth 与静态 auth 的差异字段，找出导致 close 的剩余约束；然后再处理 full-auth sync（目前仍依赖终端生成的 sync）。
 - 当前 Tongpin 源码仍只写 `auth[24:40]`；即使只做最小修正，至少也要把 `[24:56]` 写成完整 SHA256(D||S1)。
 
@@ -228,6 +229,7 @@ Frida 捕获：
 - [`native_test/test_hello_auth_factorial.py`](native_test/test_hello_auth_factorial.py)、[`native_test/test_fullhash_static.py`](native_test/test_fullhash_static.py)、[`native_test/test_terminalpair_static.py`](native_test/test_terminalpair_static.py)、[`native_test/test_freshhello_static.py`](native_test/test_freshhello_static.py) — 静态 auth/full-hash/hello 组合测试
 - [`native_test/pair_hello.bin`](native_test/pair_hello.bin)、[`native_test/pair_auth.bin`](native_test/pair_auth.bin) — 旧 terminal hello/auth 对
 - [`native_test/test_static_debug.py`](native_test/test_static_debug.py)、[`native_test/debug_auth.bin`](native_test/debug_auth.bin)、[`native_test/debug_s1.bin`](native_test/debug_s1.bin) — 静态 auth 实际发送前字段校验
+- [`native_test/crypto_sign_probe.js`](native_test/crypto_sign_probe.js)、[`native_test/crypto_probe.js`](native_test/crypto_probe.js)、[`native_test/spawn_crypto_probe.py`](native_test/spawn_crypto_probe.py)、[`native_test/spawn_terminal_auth_crypto.py`](native_test/spawn_terminal_auth_crypto.py) — 登录窗口 Windows CryptoAPI 签名/证书验证探查
 - [`native_test/profile_auth.bin`](native_test/profile_auth.bin) — profile v2_template auth 原始 268B
 - [`native_test/xauusd_native_result.json`](native_test/xauusd_native_result.json)、[`native_test/xauusd_sync_success.log`](native_test/xauusd_sync_success.log)、[`native_test/xauusd_native_s252.bin`](native_test/xauusd_native_s252.bin)、[`native_test/xauusd_terminal_sync.bin`](native_test/xauusd_terminal_sync.bin) — XAUUSD native 成交/同步证据
 - [`native_test/test_xauusd_full.py`](native_test/test_xauusd_full.py) — full-auth sync + native XAUUSD 开平仓测试脚
