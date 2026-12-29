@@ -276,8 +276,24 @@ Frida 捕获：
 - 本测试后续 AAPL 记录补丁因压缩流中旧 login 不是字面量而中止，trade 没有发送；账户保持 0 positions / 0 orders。下一步应构建新账号的 trade record 或直接用 XAUUSD 记录做 command 108 验证。
 - 仍未确认的是：**如果 live terminal 不活跃，静态 auth 是否能 full**。旧账号在没有已授权 terminal session 时静态 auth 仍 close；由于不能用 live terminal 做对照，该假设还缺最后证据。
 
+## Follow-up 11：静态 auth + 活跃 live terminal 下 native XAUUSD 开平仓成功
+
+- 账号 `5060920701` 的 live terminal PID 15580 保持登录；native 不使用 terminal 现场 auth、不使用 proxy：
+  - 静态 `demo3` hello/auth，`auth[24:56]` 完整 SHA256(D||S1)，S2 随机；
+  - `_J_WRAP_V2` 的 extended 使用 `^ 0x44`；
+  - 使用 demo3 的 722B sync 模板。
+- `login_ok=True`，`s252=4257B/flag=2` full，symbols=13039，balance=98604.0。
+- 随后 native XAUUSD **实际开仓并平仓**：
+  - open：`status=10009`，deal `59559460096`，ticket `59981111040`，0.01 lot，价格 3606.88；
+  - close：`status=10009`，deal `59559460146`，ticket `59981111092`，价格 3606.69；
+  - 最终 `positions=[]`、`orders=[]`。
+- 这验证了：在 live terminal 已登录的前提下，native 可独立完成 auth 完整 hash、sync 的 J_WRAP 修正、HMAC/source32 和 XAUUSD command 108；**不需要 terminal 现场 auth，也不需 proxy**。
+- 仍缺的只有“无活跃 terminal session”对照：旧账号无已授权 terminal session 时静态 auth 仍 close；live terminal 是用户的实时终端，未获授权停用。因此“完全无 terminal”尚未确认；若服务端强制活跃 terminal session，则该目标在服务端策略上不可实现。
+
 ## 产物
 
+- [`native_test/static_xauusd_result.json`](native_test/static_xauusd_result.json) — 静态 auth + 活跃 live terminal 的 native XAUUSD 开平仓结果
+- [`native_test/test_demo3_static_xauusd.py`](native_test/test_demo3_static_xauusd.py) — 静态 auth + J_WRAP 修正 + XAUUSD 测试脚本
 - [`native_test/live_terminal_static_login.json`](native_test/live_terminal_static_login.json) — 静态 auth + 活跃 live terminal 的 full native 登录结果
 - [`native_test/test_demo3_fullhash.py`](native_test/test_demo3_fullhash.py) — 5060920701 静态 auth 完整 hash + 活跃 live terminal 测试
 - [`native_test/block443_only.js`](native_test/block443_only.js)、[`native_test/spawn_block443.py`](native_test/spawn_block443.py) — 只阻塞 443、允许 1950 的 terminal 测试辅助

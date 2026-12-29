@@ -1,0 +1,31 @@
+{
+  "account": 5060920701,
+  "live_terminal_pid": 15580,
+  "live_terminal_active": true,
+  "auth_source": "static demo3 hello/auth; full SHA256(D||S1) at auth[24:56]; S2 random; no terminal auth handoff/proxy",
+  "sync_source": "demo3 sync 722 + J_WRAP_V2 extended ^ 0x44",
+  "login_ok": true,
+  "s252_len": 4257,
+  "s252_flag12": 2,
+  "symbols": 13039,
+  "balance_before_trade": 98604.0,
+  "xauusd_open": {
+    "request_id": 511677714,
+    "status": 10009,
+    "deal": 59559460096,
+    "ticket": 59981111040,
+    "volume_units": 1000000,
+    "price": 3606.88
+  },
+  "xauusd_close": {
+    "request_id": 511678322,
+    "status": 10009,
+    "deal": 59559460146,
+    "ticket": 59981111092,
+    "volume_units": 1000000,
+    "price": 3606.69
+  },
+  "positions_after": [],
+  "orders_after": [],
+  "note": "Static auth native XAUUSD round trip succeeded while the account live terminal remained active."
+}
