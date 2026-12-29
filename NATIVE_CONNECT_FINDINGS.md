@@ -163,8 +163,24 @@ Frida 捕获：
 - 用旧账号模板只改 hello login/K1/S2 去登录 `5060920701` 会在拿到 s252 前被关闭；新账号必须使用自己的模板（至少 hello/auth/sync）。
 - 本次没有 attach 到 live terminal PID 15580；隔离终端和原生连接均未执行交易。新账号密码未写入 bridge_analysis。
 
+## Follow-up 4（08:57–09:05）：full-auth sync 已打通，native 108 返回 TradeResult
+
+- **跨连接 sync 的可行路径已经跑通**：
+  1. 终端走本地 TCP proxy（127.0.0.1:19600），并保留对原生 S1 的 s251 改写。
+  2. 终端现场 auth 发给原生连接；原生拿到 full-auth s252（本次 **3489B、offset12=2**；此前出现过 3129B，full-auth 长度不固定）。
+  3. 原生 helper 把 full-auth s252 写入文件，proxy **丢弃终端自己服务器返回的 s252**，把该 full-auth s252 注入终端。
+  4. 终端用这个 s252 生成 command-12 sync（722B）；proxy 用 s252 的 session key 解密并保存。
+  5. native 不再发送自己的 sync 模板，而是发送终端生成的这份 sync；服务器接受了，`login_ok = True`，不再关闭连接。
+- 随后 native 用 **正确 HMAC 方向**（`HMAC(key=source32, msg=800B record)`）和终端真实 LZO 的 AAPL 市价单继续测试 command 108：服务端返回 `TradeResult`，`status=10018`（Market closed），`positions=0 / orders=0`。这证明 full-auth session/sync、HMAC 和 source32 已被服务端接受；AAPL 因休市没有成交。
+- 关键实现细节：MT5 terminal 的 MT5 socket 使用 **ConnectEx**（通过 WSAIoctl 的 SIO_GET_EXTENSION_FUNCTION_POINTER 取得），不是 `ws2_32.connect`/`WSAConnect`。`WSAID_CONNECTEX` 的实际 GUID 是 `25a207b9-ddf3-4660-8ee9-76e58c74063e`。必须 hook 并改写 ConnectEx 的 sockaddr，才能让终端流量进入 proxy。
+- 本次终端的 `s252` 是 3489B/flag 2，不是此前固定的 3129B；native 代码必须允许 s252 长度动态变化（`len(s252) > 1000`），sync 使用从终端捕获的 722B，不再硬编码 1028/3561。
+
 ## 产物
 
+- [`native_test/sync_handoff_success.log`](native_test/sync_handoff_success.log)、[`native_test/native_sync_result.json`](native_test/native_sync_result.json) — full-auth sync/native TradeResult 证据
+- [`native_test/proxy_s252_sync.py`](native_test/proxy_s252_sync.py)、[`native_test/connect_redirect.js`](native_test/connect_redirect.js)、[`native_test/spawn_terminal_auth.py`](native_test/spawn_terminal_auth.py) — 终端 ConnectEx 重定向、s252 注入和 sync 捕获
+- [`native_test/test_sync_handoff.py`](native_test/test_sync_handoff.py) — 原生 full-auth sync handoff + 108 测试
+- [`native_test/terminal_sync_for_native.bin`](native_test/terminal_sync_for_native.bin)、[`native_test/native_s252_for_terminal.bin`](native_test/native_s252_for_terminal.bin) — 本次终端 sync 和 full-auth s252
 - [`native_test/terminal_hmac_kat.json`](native_test/terminal_hmac_kat.json) — 终端有效 108 record/source32/signature KAT
 - [`native_test/hmac_probe.log`](native_test/hmac_probe.log) — 完整 Frida 捕获
 - [`native_test/hmac_probe.js`](native_test/hmac_probe.js)、[`native_test/attach_hmac.py`](native_test/attach_hmac.py) — 终端 HMAC/F/1F20 hook

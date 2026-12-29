@@ -1,0 +1,14 @@
+{
+  "account": 10014273545,
+  "s252_len": 3489,
+  "s252_flag12": 2,
+  "terminal_sync_len": 722,
+  "source32": "c418b41b8bb4076411c70b7a979f4cd34d7bc9dea6969f3dfbab02d877a9a77d",
+  "source32_prefix_seen": "c418b41b8bb40764",
+  "native_trade_record": "AAPL 1.0 market order (terminal template)",
+  "native_trade_retcode": 10018,
+  "native_trade_interpretation": "Market closed - request/session/HMAC accepted; no execution",
+  "login_ok": true,
+  "positions_after": 0,
+  "orders_after": 0
+}
