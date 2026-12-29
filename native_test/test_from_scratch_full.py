@@ -18,6 +18,8 @@ sys.stdout.reconfigure(encoding='utf-8', errors='replace')
 import mt5native
 
 BASE = os.path.dirname(os.path.abspath(__file__))
+from extract_terminal_constants import extract as extract_terminal
+_TERM = extract_terminal(r'D:\Projects\mt5_6416_probe\terminal64.exe')
 cred = {}
 for line in open(r'D:\Projects\mt5_6416_probe\mt5_demo3.ini', encoding='utf-8', errors='replace'):
     if '=' in line:
@@ -36,10 +38,10 @@ def _fit(value, width):
 _os_ver = _fit(f'Windows {platform.release()} build {sys.getwindowsversion().build:05d}', 22)
 _os_id = _fit(_os_id, 23)
 _computer = _fit(socket.gethostname().upper(), 10)
-_cert_company = _fit('MetaQuotes Ltd.', 15)
-_cert_issuer = _fit('Y' * 34, 34)
-_cert_serial = os.urandom(17).hex()
-_env_text = (f'file=terminal64.exe\tversion=6416\tcert_company={_cert_company}\t'
+_cert_company = _fit(_TERM['cert_company'], 15)
+_cert_issuer = _fit(_TERM['cert_issuer'], 34)
+_cert_serial = _TERM['cert_serial']
+_env_text = (f'file={_TERM["file_name"]}\tversion={_TERM["version"]}\tcert_company={_cert_company}\t'
              f'cert_issuer={_cert_issuer}\t'
              f'cert_serial={_cert_serial}\t'
              f'os_ver={_os_ver}\tos_id={_os_id}\tcomputer={_computer}\t')
@@ -49,7 +51,7 @@ if len(_env) != 474:
 print('dynamic_env_len', len(_env), flush=True)
 _hello = bytearray(os.urandom(128))
 _hello[8] = 0
-_hello[10:14] = bytes.fromhex('10194d51')
+_hello[10:14] = bytes.fromhex(_TERM['hello_fixed_10194d51_hex'])
 _hello[16:24] = struct.pack('<Q', login)
 _hello[24:32] = b'\x00' * 8
 _hello[32:48] = bytes.fromhex('52ec3978fac915737cad7a5e3e0b52ce')

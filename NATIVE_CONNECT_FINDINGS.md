@@ -381,9 +381,29 @@ Frida 捕获：
   - 最终 0 positions / 0 orders。
 - 这样剩余常量收敛为：hello 固定位/client ID、auth 零区、sync tag25/tag103/tag132、环境键/file/version/cert_company/cert_issuer 等 build/协议常量。
 
+## Follow-up 18：从 terminal64.exe PE 提取客户端常量
+
+- 新增 [`native_test/extract_terminal_constants.py`](native_test/extract_terminal_constants.py)，不运行 terminal，仅静态读取 build 6416 `terminal64.exe`：
+  - PE 版本信息：`FileVersion=5.0.0.6416`、`ProductVersion=5.0.0.6416`、`CompanyName=MetaQuotes Ltd.`、`FileDescription=MetaTrader 5 Client Terminal`；
+  - Authenticode PKCS#7 中取出 code-signing leaf 证书：
+    - `cert_company = MetaQuotes Ltd.`
+    - `cert_issuer = Sectigo Public Code Signing CA E36`
+    - `cert_serial = 008ed92f8a2233eef06d24cc1d66d18277`
+  - `file=terminal64.exe` 由 PE 文件名得到，`version=6416` 由 FileVersion 最后一段得到；
+  - `hello` 固定 4 字节 `10 19 4d 51` 在 `.text` 中找到（RVA `0xc0ca69`、`0xc0fa9a`、`0xc0faa1`、`0xc107de`、`0xc107e5` 等）；
+  - **hello client ID `52ec3978fac915737cad7a5e3e0b52ce` 在 PE 原始/反向/ASCII/UTF-16 搜索中都没有找到**，因此它是运行时/混淆生成的协议常量，不是可直接提取的明文。
+- `test_from_scratch_full.py` 已改为从 `terminal64.exe` 静态读取 file/version/cert 字段及 hello 固定字节；仍不启动 terminal，也不依赖 v2_template/profile。
+- 再次验证（terminal64 进程数为 0、无 Frida、无 proxy）：
+  - `login_ok=True`、`s252=4257B/flag=2`、`synchronized=True`、symbols=13039；
+  - XAUUSD open `status=10009` 3611.78、close `status=10009` 3611.38；
+  - 最终 0 positions / 0 orders。
+- 结论：file/version/cert_company/cert_issuer/cert_serial、hello 固定 4B 已能从 PE 静态提取；唯一无法从 PE 原文提取的客户端常量是 hello 的 16B client ID；sync tag25/tag103/tag132 等是协议格式常量，不在 PE 数据中。
+
 ## 产物
 
-- [`native_test/test_from_scratch_full.py`](native_test/test_from_scratch_full.py) — 定长动态环境 + 随机 tag 的最终自包含测试
+- [`native_test/extract_terminal_constants.py`](native_test/extract_terminal_constants.py) — 从 6416 terminal64.exe 静态提取版本/签名/hello 固定位
+- [`native_test/terminal_constants_result.json`](native_test/terminal_constants_result.json) — 提取结果
+- [`native_test/test_from_scratch_full.py`](native_test/test_from_scratch_full.py) — 使用 PE 提取常量的最终自包含测试
 - [`native_test/from_scratch_full_result.json`](native_test/from_scratch_full_result.json) — 最终自包含登录与 XAUUSD 结果
 - [`native_test/test_from_scratch.py`](native_test/test_from_scratch.py) — 不读取 v2_template/profile 的自包含 native 登录/交易测试
 - [`native_test/from_scratch_xauusd_result.json`](native_test/from_scratch_xauusd_result.json) — 自包含 from-scratch 登录与 XAUUSD 结果

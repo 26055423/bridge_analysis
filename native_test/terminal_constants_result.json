@@ -1,0 +1,36 @@
+{
+  "terminal_path": "D:\\Projects\\mt5_6416_probe\\terminal64.exe",
+  "terminal_sha256": "6ae26a7a767f77bec877144d89d377bb717708aa973d2bd0ce4a42ed099cf5c8",
+  "file_name": "terminal64.exe",
+  "file_version": "5.0.0.6416",
+  "version": "6416",
+  "cert_company": "MetaQuotes Ltd.",
+  "cert_issuer": "Sectigo Public Code Signing CA E36",
+  "cert_serial": "008ed92f8a2233eef06d24cc1d66d18277",
+  "cert_subject": "CN=MetaQuotes Ltd.,O=MetaQuotes Ltd.,ST=Lemesos,C=CY",
+  "cert_issuer_full": "CN=Sectigo Public Code Signing CA E36,O=Sectigo Limited,C=GB",
+  "hello_client_id_found_in_binary": false,
+  "hello_client_id_hex": "52ec3978fac915737cad7a5e3e0b52ce",
+  "hello_fixed_10194d51_hex": "10194d51",
+  "hello_fixed_10194d51_offsets": [
+    "0xc0be69",
+    "0xc0ee9a",
+    "0xc0eea1",
+    "0xc0fbde",
+    "0xc0fbe5"
+  ],
+  "hello_fixed_10194d51_rvas": [
+    "0xc0ca69",
+    "0xc0fa9a",
+    "0xc0faa1",
+    "0xc107de",
+    "0xc107e5"
+  ],
+  "file_version_info": {
+    "CompanyName": "MetaQuotes Ltd.",
+    "FileDescription": "MetaTrader 5 Client Terminal",
+    "FileVersion": "5.0.0.6416",
+    "InternalName": "MetaTrader 5",
+    "ProductVersion": "5.0.0.6416"
+  }
+}

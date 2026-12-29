@@ -5,42 +5,80 @@
   "proxy_used": false,
   "uses_v2_template_file": false,
   "uses_native_profile_file": false,
+  "extracted_from_terminal_pe": {
+    "terminal_path": "D:\\Projects\\mt5_6416_probe\\terminal64.exe",
+    "terminal_sha256": "6ae26a7a767f77bec877144d89d377bb717708aa973d2bd0ce4a42ed099cf5c8",
+    "file_name": "terminal64.exe",
+    "file_version": "5.0.0.6416",
+    "version": "6416",
+    "cert_company": "MetaQuotes Ltd.",
+    "cert_issuer": "Sectigo Public Code Signing CA E36",
+    "cert_serial": "008ed92f8a2233eef06d24cc1d66d18277",
+    "cert_subject": "CN=MetaQuotes Ltd.,O=MetaQuotes Ltd.,ST=Lemesos,C=CY",
+    "cert_issuer_full": "CN=Sectigo Public Code Signing CA E36,O=Sectigo Limited,C=GB",
+    "hello_client_id_found_in_binary": false,
+    "hello_client_id_hex": "52ec3978fac915737cad7a5e3e0b52ce",
+    "hello_fixed_10194d51_hex": "10194d51",
+    "hello_fixed_10194d51_offsets": [
+      "0xc0be69",
+      "0xc0ee9a",
+      "0xc0eea1",
+      "0xc0fbde",
+      "0xc0fbe5"
+    ],
+    "hello_fixed_10194d51_rvas": [
+      "0xc0ca69",
+      "0xc0fa9a",
+      "0xc0faa1",
+      "0xc107de",
+      "0xc107e5"
+    ],
+    "file_version_info": {
+      "CompanyName": "MetaQuotes Ltd.",
+      "FileDescription": "MetaTrader 5 Client Terminal",
+      "FileVersion": "5.0.0.6416",
+      "InternalName": "MetaTrader 5",
+      "ProductVersion": "5.0.0.6416"
+    }
+  },
   "dynamic": [
     "hello random fields",
     "auth random fields and S2",
     "auth challenge/full hash",
     "sync entries 34/39/22/24/40/17/108 random",
-    "sync env os_ver/os_id/computer dynamic with fixed-width normalization",
-    "cert_serial random"
+    "sync env os_ver/os_id/computer dynamic fixed-width",
+    "cert_company/cert_issuer/cert_serial extracted from Authenticode",
+    "file/version extracted from PE version info",
+    "hello fixed 10194d51 extracted from .text"
   ],
-  "required_protocol_constants": {
-    "hello": "[8]=0, [10:14]=10 19 4d 51, [16:24]=login LE8, [24:32]=zeros, [32:48]=52ec3978fac915737cad7a5e3e0b52ce",
-    "auth": "[80:96]=16 zero bytes",
-    "sync": "tag25=0, tag103=12 zeros, tag132 empty; tag127 env keys with file=terminal64.exe/version=6416 and cert_company=MetaQuotes Ltd.; tag139=login+8 zero; tag7/88/134 computed by native",
-    "environment": "fixed 474-byte length (os_ver 22, os_id 23, computer 10); cert_issuer Y*34; cert_serial random 34 hex",
-    "crypto": "auth[24:56]=full SHA256(D||S1); J_WRAP_V2 extended ^ 0x44"
-  },
+  "remaining_protocol_constants": [
+    "hello client ID 52ec3978fac915737cad7a5e3e0b52ce (not found in terminal PE)",
+    "hello[8]=0, hello[24:32]=zeros",
+    "auth[80:96]=zeros",
+    "sync tag25=0, tag103=zeros, tag132 empty, tag139=login+zeros",
+    "sync tag7/88/134 computed"
+  ],
   "login_ok": true,
   "s252_len": 4257,
   "s252_flag12": 2,
   "synchronized": true,
   "symbols": 13039,
-  "balance_before_trade": 98141.0,
+  "balance_before_trade": 98117.0,
   "xauusd_open": {
-    "request_id": 512959819,
+    "request_id": 513235534,
     "status": 10009,
-    "deal": 59559619891,
-    "ticket": 59981277373,
-    "price": 3611.27
+    "deal": 59559652759,
+    "ticket": 59981311557,
+    "price": 3611.78
   },
   "xauusd_close": {
-    "request_id": 512960042,
+    "request_id": 513236143,
     "status": 10009,
-    "deal": 59559619977,
-    "ticket": 59981277468,
-    "price": 3611.12
+    "deal": 59559652853,
+    "ticket": 59981311646,
+    "price": 3611.38
   },
   "positions_after": [],
   "orders_after": [],
-  "note": "Final portable self-contained script: fixed-width dynamic environment, random auth/hello/sync tags, no v2_template/profile, no terminal/Frida/proxy."
+  "note": "Final script reads file/version/cert and hello fixed bytes from terminal64.exe PE; client ID remains a protocol literal because it is absent from the binary."
 }
