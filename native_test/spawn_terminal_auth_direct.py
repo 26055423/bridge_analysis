@@ -44,6 +44,12 @@ def on_message(message, data):
                     elif mode == 'f72random': ba[72:80] = os.urandom(8)
                     elif mode == 'f72zero': ba[72:80] = b'\x00' * 8
                     elif mode == 's2random': ba[56:72] = os.urandom(16)
+                    elif mode == 'profilefields':
+                        st = open(os.path.join(BASE, 'profile_auth.bin'), 'rb').read()
+                        ba[0:8] = st[0:8]
+                        ba[56:72] = st[56:72]
+                        ba[72:80] = st[72:80]
+                        ba[96:268] = st[96:268]
                     else: raise ValueError('unknown AUTH_MUTATION ' + mode)
                     auth = bytes(ba)
                     print('AUTH_MUTATION', mode, flush=True)
