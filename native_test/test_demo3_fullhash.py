@@ -40,6 +40,12 @@ src = src.replace('if len(s252) != 3561:', 'if len(s252) < 1000:')
 src = src.replace('self.server_challenge = s251[14:30]', 'self.server_challenge = s251[14:30]\n        _d = password_hash_6416(self.login_id, self._password)\n        auth[24:56] = hashlib.sha256(_d + self.server_challenge).digest()\n        auth[56:72] = os.urandom(16)')
 src = src.replace('len(sync) != 1028', 'len(sync) != 722')
 ns = dict(mt5native.__dict__)
+ns['_J_WRAP_V2'] = mt5native._J_WRAP_V2 ^ 0x44
+_orig_lvw = ns['login_value_wrapper_v2']
+def _lvw_tag134(login, cb, sb, chall, f28, f35):
+    l, e = _orig_lvw(login, cb, sb, chall, f28, f35)
+    return l, e ^ 0x44
+ns['login_value_wrapper_v2'] = _lvw_tag134
 exec(src, ns)
 mt5native.MT5Session._login_v2 = ns['_login_v2']
 

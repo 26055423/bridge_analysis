@@ -1,0 +1,18 @@
+{
+  "account": 5060920701,
+  "live_terminal_pid": 15580,
+  "live_terminal_active": true,
+  "auth_source": "static demo3 hello/auth with auth[24:56]=full SHA256(D||S1), S2 random",
+  "auth_no_terminal_handoff": true,
+  "sync_source": "demo3 terminal template sync 722",
+  "sync_tag134_fix": "J_WRAP_V2 extended ^ 0x44",
+  "s252_len": 4257,
+  "s252_flag12": 2,
+  "login_ok": true,
+  "synchronized": true,
+  "symbols": 13039,
+  "balance": 98604.0,
+  "positions": 0,
+  "orders": 0,
+  "note": "Native login completed while the account live terminal was active; no terminal auth handoff or proxy for auth/sync. Trade patch in this test failed before sending."
+}

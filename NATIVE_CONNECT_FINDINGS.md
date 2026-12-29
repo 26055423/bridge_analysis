@@ -259,8 +259,26 @@ Frida 捕获：
 - 这提出了一个更强的假设：server 可能在 full-auth 时要求 **同账号有活跃的、已授权的 terminal session**；静态 auth 本身正确也可能因缺少该 session 被拒。由于不能用 live terminal 做“关闭后对照”，也暂时无法让旧账号 terminal 完成授权，该假设尚未最终确认；但它比“字段遗漏”更能解释目前所有组合。
 - 若该假设成立，则“完全不依赖 terminal”在协议/服务端策略层不可实现；可实现的最优形态是“terminal 保持登录，native 独立完成 auth hash、sync、108”。需要用户确认是否允许短时停掉 live terminal 做无-terminal 对照，或提供第二个可授权的测试账号。
 
+## Follow-up 10：静态 auth + 活跃 live terminal 完成 full native 登录
+
+- 账号 `5060920701` 的 live terminal PID 15580 保持登录；native 使用该账号自己的 `demo3` hello/auth/sync 模板：
+  - `auth[24:56]` 更新为完整 SHA256(D_new||S1)；
+  - `auth[56:72]` 随机化；
+  - **不使用** terminal auth handoff，也不使用 proxy；
+  - `login_value_wrapper_v2` 的 extended 应用 `^ 0x44`（`_J_WRAP_V2` 修复）；
+  - 使用该账号的 sync 722 模板。
+- 结果：
+  - `login_ok = True`
+  - `s252 = 4257B / flag=2` full
+  - `summary` 显示 `synchronized=True`、`server_identity_verified=True`、`account_identity_verified=True`
+  - `symbols=13039`、`balance=98604.0`、`positions=0`、`orders=0`
+- 这证明只要同账号 live terminal 已登录，native 可以独立完成 full-auth（完整 hash 修复）和 sync（J_WRAP 修复），不再需要 terminal 现场 auth/proxy。
+- 本测试后续 AAPL 记录补丁因压缩流中旧 login 不是字面量而中止，trade 没有发送；账户保持 0 positions / 0 orders。下一步应构建新账号的 trade record 或直接用 XAUUSD 记录做 command 108 验证。
+- 仍未确认的是：**如果 live terminal 不活跃，静态 auth 是否能 full**。旧账号在没有已授权 terminal session 时静态 auth 仍 close；由于不能用 live terminal 做对照，该假设还缺最后证据。
+
 ## 产物
 
+- [`native_test/live_terminal_static_login.json`](native_test/live_terminal_static_login.json) — 静态 auth + 活跃 live terminal 的 full native 登录结果
 - [`native_test/test_demo3_fullhash.py`](native_test/test_demo3_fullhash.py) — 5060920701 静态 auth 完整 hash + 活跃 live terminal 测试
 - [`native_test/block443_only.js`](native_test/block443_only.js)、[`native_test/spawn_block443.py`](native_test/spawn_block443.py) — 只阻塞 443、允许 1950 的 terminal 测试辅助
 - [`native_test/auth_backtrace.js`](native_test/auth_backtrace.js)、[`native_test/spawn_auth_backtrace.py`](native_test/spawn_auth_backtrace.py)、[`native_test/auth_backtrace_resolved.json`](native_test/auth_backtrace_resolved.json) — terminal auth 发送调用栈和 `.cod0` VM 定位
