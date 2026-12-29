@@ -1,0 +1,40 @@
+{
+  "account": 5060920701,
+  "terminal_processes_running": 0,
+  "frida_used": false,
+  "proxy_used": false,
+  "imports_tongpin": false,
+  "reads_terminal64_exe": false,
+  "reads_v2_template_file": false,
+  "reads_native_profile_file": false,
+  "reads_credentials_file": false,
+  "credentials_input": "MT5_LOGIN/MT5_PASSWORD environment variables",
+  "public_api": [
+    "MT5Session(host, port, login, password)",
+    "MT5Session.login() -> login_selfcontained()",
+    "MT5Session.find_symbol(symbol)",
+    "native_client.build_trade_record(...)",
+    "MT5Session.trade(record, timeout=30)"
+  ],
+  "login_ok": true,
+  "synchronized": true,
+  "symbols": 13039,
+  "balance_before_trade": 97948.0,
+  "xauusd_open": {
+    "request_id": 515357929,
+    "status": 10009,
+    "deal": 59559919567,
+    "ticket": 59981587064,
+    "price": 3601.76
+  },
+  "xauusd_close": {
+    "request_id": 515358616,
+    "status": 10009,
+    "deal": 59559919696,
+    "ticket": 59981587199,
+    "price": 3601.6
+  },
+  "positions_after": [],
+  "orders_after": [],
+  "note": "Clean standalone API demo: no inspect/monkeypatch, no template/profile, no terminal binary, no Tongpin import, no terminal/Frida/proxy."
+}

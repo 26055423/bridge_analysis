@@ -20,9 +20,11 @@ from __future__ import annotations
 import hashlib
 import hmac
 import os
+import platform
 import select
 import socket
 import struct
+import sys
 import time
 import base64
 from collections import deque
@@ -1543,6 +1545,92 @@ def parse_trade_results(payload: bytes) -> list[dict]:
     return out
 
 
+# ---------------------------------------------------------------------------
+# Build-6416 self-contained handshake data
+# ---------------------------------------------------------------------------
+BUILD_6416 = 6416
+CLIENT_FILE_NAME = "terminal64.exe"
+CLIENT_FILE_VERSION = "6416"
+CLIENT_CERT_COMPANY = "MetaQuotes Ltd."
+CLIENT_CERT_ISSUER = "Sectigo Public Code Signing CA E36"
+CLIENT_CERT_SERIAL = "008ed92f8a2233eef06d24cc1d66d18277"
+CLIENT_HELLO_FIXED = bytes.fromhex("10194d51")
+CLIENT_ENV_WIDTH = 474
+
+
+def _fit(value, width):
+    text = str(value)
+    return (text + "X" * width)[:width]
+
+
+def build_environment_text():
+    """Build the 474-byte client environment string used by sync tag 127."""
+    try:
+        import winreg
+        key = winreg.OpenKey(winreg.HKEY_LOCAL_MACHINE,
+                             r"SOFTWARE\Microsoft\Windows NT\CurrentVersion")
+        os_id = str(winreg.QueryValueEx(key, "ProductId")[0])
+    except Exception:
+        os_id = ""
+    os_ver = _fit(f"Windows {platform.release()} build {sys.getwindowsversion().build:05d}", 22)
+    os_id = _fit(os_id, 23)
+    computer = _fit(socket.gethostname().upper(), 10)
+    text = (f"file={CLIENT_FILE_NAME}\tversion={CLIENT_FILE_VERSION}\t"
+            f"cert_company={_fit(CLIENT_CERT_COMPANY, 15)}\t"
+            f"cert_issuer={_fit(CLIENT_CERT_ISSUER, 34)}\t"
+            f"cert_serial={CLIENT_CERT_SERIAL}\t"
+            f"os_ver={os_ver}\tos_id={os_id}\tcomputer={computer}\t")
+    return text + "\x00"
+
+
+def build_environment_bytes():
+    env = build_environment_text().encode("utf-16le")
+    if len(env) != CLIENT_ENV_WIDTH:
+        raise ValueError(f"environment length {len(env)} != {CLIENT_ENV_WIDTH}")
+    return env
+
+
+def build_client_id():
+    cid = bytearray(os.urandom(16))
+    cid[0] = sum(cid[1:]) & 0xFF
+    return bytes(cid)
+
+
+def build_hello(login: int):
+    hello = bytearray(os.urandom(128))
+    hello[8] = 0
+    hello[10:14] = CLIENT_HELLO_FIXED
+    hello[16:24] = struct.pack("<Q", login)
+    hello[24:32] = b"\x00" * 8
+    hello[32:48] = build_client_id()
+    return bytes(hello)
+
+
+def build_auth():
+    auth = bytearray(os.urandom(268))
+    auth[80:96] = b"\x00" * 16
+    return auth
+
+
+def build_sync(login: int, environment: bytes | None = None):
+    if environment is None:
+        environment = build_environment_bytes()
+    if len(environment) != CLIENT_ENV_WIDTH:
+        raise ValueError("invalid environment length")
+    items = [
+        (34, os.urandom(8)), (39, os.urandom(4)), (108, os.urandom(8)),
+        (139, struct.pack("<Q", login) + b"\x00" * 8), (25, b"\x00" * 4),
+        (22, os.urandom(9)), (24, os.urandom(8)),
+        (132, b""), (127, environment), (7, b"\x00" * 44),
+        (40, os.urandom(28)), (103, b"\x00" * 12),
+        (17, os.urandom(16)), (88, b"\x00" * 8), (134, b"\x00" * 8),
+    ]
+    out = encode_tlvs(items)
+    if len(out) != 722:
+        raise ValueError(f"sync length {len(out)} != 722")
+    return out
+
+
 @dataclass
 class Message:
     command: int
@@ -1554,8 +1642,10 @@ class MT5Session:
     """一次已完成登录+sync 的 MT5 原生会话，可继续发请求/交易。"""
 
     def __init__(self, host: str, port: int, login: int, password: str,
-                 client_build: int, server_build_expected: int,
-                 server_name: str, environment_text: str,
+                 client_build: int = BUILD_6416,
+                 server_build_expected: int = BUILD_6416,
+                 server_name: str = "MetaQuotes-Demo",
+                 environment_text: str = "",
                  timeout: float = 30.0):
         self.host = host
         self.port = port
@@ -1722,10 +1812,128 @@ class MT5Session:
                 self._closed = True
             raise
 
+    def login_selfcontained(self) -> "MT5Session":
+        """Build-6416 full login without v2_template/profile files.
+
+        The hello, auth and sync frames are generated in memory.  The only
+        compile-time constants are build/protocol constants; OS/computer
+        metadata is read from the running Windows system.
+        """
+        if self.client_build != BUILD_6416 or self.server_build_expected != BUILD_6416:
+            raise MT5ProtocolError("self-contained login currently supports build 6416 only")
+        environment = build_environment_bytes()
+        self.environment_text = build_environment_text().rstrip("\x00")
+        hello = build_hello(self.login_id)
+        auth = build_auth()
+        sync = bytearray(build_sync(self.login_id, environment))
+
+        sock = self._open_socket()
+        sock.settimeout(self.timeout)
+        self.sock = sock
+        self._closed = False
+        try:
+            send_frame(sock, 251, 0, FINAL, startup_crypt(hello))
+            f = recv_frame(sock)
+            if f.command != 251 or f.sequence != 0 or not (f.flags & FINAL) or (f.flags & COMPRESSED):
+                raise MT5ProtocolError("unexpected 251 challenge reply frame")
+            s251 = startup_decrypt(f.payload)
+            if len(s251) != 102 or struct.unpack_from("<H", s251, 12)[0] != BUILD_6416:
+                raise MT5ProtocolError("unexpected 251 challenge payload")
+            self.server_challenge = s251[14:30]
+
+            auth[8:24] = challenge_response(self.login_id, self._password, self.server_challenge)
+            d = password_hash_6416(self.login_id, self._password)
+            auth[24:56] = hashlib.sha256(d + self.server_challenge).digest()
+            auth[56:72] = os.urandom(16)
+            send_frame(sock, 252, 1, FINAL, startup_crypt(bytes(auth)))
+            f = recv_frame(sock)
+            if f.command != 252 or f.sequence != 1 or not (f.flags & FINAL) or (f.flags & COMPRESSED):
+                raise MT5ProtocolError("unexpected 252 auth reply frame")
+            s252 = startup_decrypt(f.payload)
+            if len(s252) < 1000:
+                raise MT5ProtocolError(f"unexpected 252 auth reply length {len(s252)}")
+            auth_tlvs = parse_tlvs(s252[980:])
+            t28 = [v for t, v in auth_tlvs if t == 28]
+            t35 = [v for t, v in auth_tlvs if t == 35]
+            if len(t28) != 1 or len(t35) != 1:
+                raise MT5ProtocolError("missing or duplicate challenge tags 28/35")
+            if s252[96:96 + len(self.server_name.encode("utf-16-le"))] != self.server_name.encode("utf-16-le"):
+                raise MT5ProtocolError("server identity does not match")
+
+            self.digest = password_hash(self.login_id, self._password)
+            self.session_key = s252[480:736]
+            self.tlvs = auth_tlvs
+            self.auth_status = 0
+            self.server_build = BUILD_6416
+            self.record_build = BUILD_6416
+            self.digest_6416 = d
+            self.pre_f = s252[788:916]
+            self.r128 = startup_decrypt(self.pre_f, self.digest_6416)
+            self.source32 = hashlib.sha256(self.r128 + self.digest_6416).digest()
+            self.trade_key = self.source32
+
+            login_id, extended = login_value_wrapper_v2(
+                self.login_id, self.client_build, self.server_build,
+                self.server_challenge, solve_challenge(28, t28[0]),
+                solve_challenge(35, t35[0]))
+            zero_symbol_state = struct.pack("<qI", 0, 0) + md5(b"") * 2
+            for tag_id, value in ((88, login_id.to_bytes(8, "little")),
+                                  (134, extended.to_bytes(8, "little")),
+                                  (7, zero_symbol_state)):
+                pos = 0
+                while pos + 5 <= len(sync):
+                    tag = sync[pos]
+                    size = struct.unpack_from("<i", sync, pos + 1)[0]
+                    if size < 0 or size > len(sync) - pos - 5:
+                        break
+                    if tag == tag_id:
+                        if size != len(value):
+                            raise MT5ProtocolError(
+                                f"self-contained sync tag {tag_id} has {size} bytes, want {len(value)}")
+                        sync[pos + 5:pos + 5 + size] = value
+                        break
+                    pos += 5 + size
+                else:
+                    raise MT5ProtocolError(f"self-contained sync is missing tag {tag_id}")
+
+            self.tx = SessionCipher(self.session_key)
+            send_frame(sock, ACCOUNT_STATE, 2, FINAL, self.tx.encrypt(bytes(sync)))
+            self.rx = SessionCipher(self.session_key)
+            pieces = []
+            started = time.time()
+            while True:
+                if time.time() - started > 150:
+                    raise MT5ProtocolError("sync response deadline exceeded")
+                f = recv_frame(sock)
+                if f.command == PING and f.payload == b"":
+                    continue
+                if f.command != ACCOUNT_STATE or f.sequence != 2:
+                    raise MT5ProtocolError(
+                        f"unexpected frame during build-6416 sync (cmd {f.command}, seq {f.sequence})")
+                body = self.rx.decrypt(f.payload)
+                if f.flags & COMPRESSED:
+                    body = decompress_payload(body)
+                pieces.append(body)
+                if f.flags & FINAL:
+                    break
+            self.state = parse_sync(b"".join(pieces), BUILD_6416)
+            if self.state["account"]["login"] != self.login_id:
+                raise MT5ProtocolError("synchronized account login does not match")
+            self.next_sequence = 3
+            return self
+        except Exception:
+            try:
+                sock.close()
+            finally:
+                self._closed = True
+            raise
+
     def login(self) -> "MT5Session":
         """完整 handshake + sync；与 login_and_sync 的结果一致，但保持连接。"""
         if self.v2_template is not None:
             return self._login_v2()
+        if self.client_build == BUILD_6416 and self.server_build_expected == BUILD_6416:
+            return self.login_selfcontained()
         sock = self._open_socket()
         sock.settimeout(self.timeout)
         self.sock = sock

@@ -468,9 +468,30 @@ Frida 捕获：
   - 最终 0 positions / 0 orders。
 - 说明：`standalone_from_scratch.py` 仍使用本地库的 `_login_v2` 源码进行运行时组装（in-memory template），还没有把自包含登录整理成正式的 `native_client` 方法；但运行时已经没有任何 Tongpin/terminal/template/profile 文件依赖。
 
+## Follow-up 23：正式 API 化
+
+- 自包含登录已整理进 `native_client.py`：
+  - `MT5Session.login()` 在 build 6416 且没有 `v2_template` 时自动走 `login_selfcontained()`；
+  - `login_selfcontained()` 在内存中生成 hello/auth/sync，不再需要 inspect/exec monkeypatch；
+  - 构建常量：`BUILD_6416`、`CLIENT_FILE_NAME`、`CLIENT_FILE_VERSION`、`CLIENT_CERT_*`、`CLIENT_HELLO_FIXED`；
+  - 公共生成函数：`build_hello`、`build_auth`、`build_sync`、`build_environment_text`、`build_environment_bytes`、`build_client_id`；
+  - `make_signed_trade_payload` 和 `_J_WRAP_V2` 已在本地库修正。
+- 新增干净示例 [`standalone_client.py`](standalone_client.py)：
+  - `MT5Session(host, port, login, password)`；
+  - `session.login()`；
+  - `session.find_symbol("XAUUSD")`；
+  - `native_client.build_trade_record(...)`；
+  - `session.trade(record, timeout=30)`；
+  - 凭据来自 `MT5_LOGIN` / `MT5_PASSWORD` 环境变量。
+- 验证（无 terminal/Frida/proxy、无 Tongpin import、无 terminal64.exe/v2_template/profile/.ini 读取）：
+  - `login_ok=True`、synchronized、symbols=13039；
+  - XAUUSD open `status=10009` 3601.76、close `status=10009` 3601.60；
+  - 最终 0 positions / 0 orders。
+
 ## 产物
 
 - [`native_client.py`](native_client.py) — bridge_analysis 本地 native 协议库
+- [`standalone_client.py`](standalone_client.py) — 正式 API 示例客户端
 - [`native_test/standalone_from_scratch.py`](native_test/standalone_from_scratch.py) — 无静态文件依赖的自包含登录/XAUUSD 脚本
 - [`native_test/standalone_native_result.json`](native_test/standalone_native_result.json) — 自包含运行结果
 - [`native_test/from_scratch_full_result.json`](native_test/from_scratch_full_result.json) — 运行时生成 client ID 的最终登录/XAUUSD 结果
