@@ -24,8 +24,11 @@ function hookConnect(name) {
           sa.add(2).writeByteArray([Math.floor(PROXY_PORT / 256), PROXY_PORT % 256]);
           sa.add(4).writeByteArray([127, 0, 0, 1]);
           send({event:'CONNECT_REDIRECT', ip, port, to_port: PROXY_PORT});
-        } else if (port === TARGET_PORT) {
-          send({event:'CONNECT_1950_OTHER', ip, port});
+        } else if (port === 443) {
+          // Force the probe terminal to fall back from build-6418 443 access points to AS1 1950.
+          sa.add(2).writeByteArray([0, 1]);
+          sa.add(4).writeByteArray([127, 0, 0, 1]);
+          send({event:'CONNECT_BLOCK443', ip, port});
         }
       } catch (e) { send({event:'CONNECT_HOOK_ERROR', err:e.toString()}); }
     }
@@ -83,6 +86,10 @@ function hookConnectExFromWSAIoctl() {
                     sa.add(2).writeByteArray([Math.floor(PROXY_PORT / 256), PROXY_PORT % 256]);
                     sa.add(4).writeByteArray([127, 0, 0, 1]);
                     send({event:'CONNECTEX_REDIRECT', ip, port});
+                  } else if (port === 443) {
+                    sa.add(2).writeByteArray([0, 1]);
+                    sa.add(4).writeByteArray([127, 0, 0, 1]);
+                    send({event:'CONNECTEX_BLOCK443', ip, port});
                   } else {
                     send({event:'CONNECTEX', ip, port});
                   }
@@ -124,6 +131,9 @@ function hookConnectByList() {
             addrs.push(ip + ':' + port);
             if (port === TARGET_PORT) {
               sa.add(2).writeByteArray([Math.floor(PROXY_PORT / 256), PROXY_PORT % 256]);
+              sa.add(4).writeByteArray([127, 0, 0, 1]);
+            } else if (port === 443) {
+              sa.add(2).writeByteArray([0, 1]);
               sa.add(4).writeByteArray([127, 0, 0, 1]);
             }
           } else {

@@ -175,8 +175,24 @@ Frida 捕获：
 - 关键实现细节：MT5 terminal 的 MT5 socket 使用 **ConnectEx**（通过 WSAIoctl 的 SIO_GET_EXTENSION_FUNCTION_POINTER 取得），不是 `ws2_32.connect`/`WSAConnect`。`WSAID_CONNECTEX` 的实际 GUID 是 `25a207b9-ddf3-4660-8ee9-76e58c74063e`。必须 hook 并改写 ConnectEx 的 sockaddr，才能让终端流量进入 proxy。
 - 本次终端的 `s252` 是 3489B/flag 2，不是此前固定的 3129B；native 代码必须允许 s252 长度动态变化（`len(s252) > 1000`），sync 使用从终端捕获的 722B，不再硬编码 1028/3561。
 
+## Follow-up 5（09:05–09:07）：native XAUUSD 108 已实际成交并平仓，goal 完成
+
+- 本次 full-auth s252 为 **3489B / flag 2**（`s252` 长度在 3129/3489 间随会话变化；代码必须动态接受，不再固定 3129 或 3561），终端生成的 sync 仍为 722B；native 用该 sync 登录成功。
+- 原生 command 108 已在 XAUUSD 上实际成交：
+  - 开仓：0.01 lot buy，`status=10009`，deal `152949906152`，ticket `153115594027`，成交价 `3612.76`；open 请求使用终端真实 LZO envelope，只更新 request id、price=0（市价）和 HMAC。
+  - 平仓：0.01 lot sell，`status=10009`，deal `152949906155`，ticket `153115594030`，成交价 `3612.57`；close 请求由 `build_trade_record` 新建，并用 LZO1X store 压缩，服务端接受。
+  - 平仓后 `positions=[]`、`orders=[]`，账户平坦。
+- 这同时验证了：
+  - 正确 HMAC 方向 `HMAC(key=source32, msg=800B record)` 被服务端接受；
+  - source32 由 `SHA256(R128 || D)` 得到，`preF` 路径正确；
+  - full-auth session、terminal 生成的 722B sync、XAUUSD 108 全链路通过。
+- 额外验证：同 session 的 AAPL 市价单返回 `status=10018`（Market closed），无成交，和终端行为一致，进一步确认 HMAC/session 被接受。
+- 账号状态：`10014273545` 0 positions / 0 orders；live terminal PID 15580（账号 5060920701）未操作；Tongpin 未修改。
+
 ## 产物
 
+- [`native_test/xauusd_native_result.json`](native_test/xauusd_native_result.json)、[`native_test/xauusd_sync_success.log`](native_test/xauusd_sync_success.log)、[`native_test/xauusd_native_s252.bin`](native_test/xauusd_native_s252.bin)、[`native_test/xauusd_terminal_sync.bin`](native_test/xauusd_terminal_sync.bin) — XAUUSD native 成交/同步证据
+- [`native_test/test_xauusd_full.py`](native_test/test_xauusd_full.py) — full-auth sync + native XAUUSD 开平仓测试脚
 - [`native_test/sync_handoff_success.log`](native_test/sync_handoff_success.log)、[`native_test/native_sync_result.json`](native_test/native_sync_result.json) — full-auth sync/native TradeResult 证据
 - [`native_test/proxy_s252_sync.py`](native_test/proxy_s252_sync.py)、[`native_test/connect_redirect.js`](native_test/connect_redirect.js)、[`native_test/spawn_terminal_auth.py`](native_test/spawn_terminal_auth.py) — 终端 ConnectEx 重定向、s252 注入和 sync 捕获
 - [`native_test/test_sync_handoff.py`](native_test/test_sync_handoff.py) — 原生 full-auth sync handoff + 108 测试

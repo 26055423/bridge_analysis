@@ -1,0 +1,34 @@
+{
+  "account": 10014273545,
+  "server": "MetaQuotes-Demo",
+  "endpoint": "116.62.120.28:1950 build 6416",
+  "login_ok": true,
+  "s252_len": 3489,
+  "s252_flag12": 2,
+  "terminal_sync_len": 722,
+  "source32": "9fd7cc54beb79e275243424094eb48bb673b732c2562c751cfe4b00c05d812ed",
+  "source32_prefix_seen": "9fd7cc54beb79e27",
+  "xauusd_open": {
+    "request_id": 506437201,
+    "status": 10009,
+    "deal": 152949906152,
+    "ticket": 153115594027,
+    "volume_units": 1000000,
+    "price": 3612.76,
+    "note": "position opened, kind buy"
+  },
+  "xauusd_close": {
+    "request_id": 506437397,
+    "status": 10009,
+    "deal": 152949906155,
+    "ticket": 153115594030,
+    "volume_units": 1000000,
+    "price": 3612.57
+  },
+  "positions_after": [],
+  "orders_after": [],
+  "hmac_verified_via_server": true,
+  "hmac_formula": "HMAC-SHA256(key=source32, message=800B record)",
+  "other_108_validation": "AAPL Market closed retcode 10018 with terminal real-LZO envelope",
+  "terminal_sync_generated_by": "proxied terminal, full-auth s252 injected via local proxy; native uses captured 722B sync"
+}

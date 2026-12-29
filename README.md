@@ -6,7 +6,7 @@
 
 preF 不是客户端本地生成的；它是服务器 s252 明文字段 `s252[788:916]`。`s252 = startup_decrypt(f.payload)`（默认 `STARTUP_KEY`，T 流密码 RVA `0xfa1520`）；F 只做 `R128 = F_D(preF)`。详见 [PREF_DYNAMIC_FINDINGS.md](PREF_DYNAMIC_FINDINGS.md) 第 0 节。
 
-2026-12-29 原生连接测试暴露了一个新的关键结论：终端 6416 的有效 command 108 是 `HMAC-SHA256(key=32B source32, msg=800B record)`，而当前 Tongpin 提交 `ab36e4e` 把它改成了反向；隔离终端 KAT 和进程内修正测试见 [NATIVE_CONNECT_FINDINGS.md](NATIVE_CONNECT_FINDINGS.md)。即使修正方向，原生 108 曾长期在收到 TradeResult 前被服务端关闭。现在 full-auth 路径已打通：终端通过本地 proxy 把现场 auth 给 native 换到 full-auth s252（3129/3489B、flag 2），再把该 s252 注入终端，捕获终端生成的 722B sync 交给 native；服务器接受该 sync，native 登录成功。随后正确 HMAC/source32 的 AAPL 108 返回 TradeResult status=10018（Market closed），positions/orders 均为 0，证明 HMAC/source32 和 full-auth sync 被接受。账号 5060920701 也已测：终端 full auth 但静态 native auth 仍 limited，非账号权限问题。下一步：用 XAUUSD 做 native 108 验证并补齐记录。
+2026-12-29 原生连接测试暴露了一个新的关键结论：终端 6416 的有效 command 108 是 `HMAC-SHA256(key=32B source32, msg=800B record)`，而当前 Tongpin 提交 `ab36e4e` 把它改成了反向；隔离终端 KAT 和进程内修正测试见 [NATIVE_CONNECT_FINDINGS.md](NATIVE_CONNECT_FINDINGS.md)。即使修正方向，原生 108 曾长期在收到 TradeResult 前被服务端关闭。full-auth 路径现已完整打通：终端通过本地 proxy 把现场 auth 给 native 换到 full-auth s252（3129/3489B、flag 2），再把该 s252 注入终端，捕获终端生成的 722B sync 交给 native；服务器接受该 sync，native 登录成功。随后正确 HMAC/source32 的 AAPL 108 返回 status=10018（Market closed），并且 **native XAUUSD 0.01 市价开仓/平仓均成功**（open 10009 @3612.76，close 10009 @3612.57，最终 positions/orders 为空），证明 full-auth sync、HMAC 和 source32 均已被服务端接受。账号 5060920701 也已测：终端 full auth 但静态 native auth 仍 limited，非账号权限问题。
 
 ## 文件
 

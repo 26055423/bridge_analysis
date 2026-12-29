@@ -1,19 +1,14 @@
 LISTEN ('127.0.0.1', 19600)
-LISTEN ('127.0.0.1', 19600)
-LISTEN ('127.0.0.1', 19600)
-LISTEN ('127.0.0.1', 19600)
-ACCEPT ('127.0.0.1', 58276)
+ACCEPT ('127.0.0.1', 60309)
 CONNECTED_UPSTREAM
 C2S cmd=251 seq=0 flags=2 len=128
 S2C cmd=251 seq=0 flags=2 len=102
 C2S cmd=252 seq=1 flags=2 len=268
-AUTH_SEEN bytes=dccb69e57a0a8abfe2d751caa9ab8265
+AUTH_SEEN bytes=19521555e60e635721bd0c755f8b5885
 S252_INJECTED len=3489
 C2S cmd=12 seq=2 flags=2 len=722
 SYNC_CAPTURED len=722
 S2C cmd=252 seq=1 flags=2 len=980
 C2S cmd=10 seq=3 flags=2 len=0
 C2S cmd=10 seq=4 flags=2 len=0
-C2S cmd=10 seq=5 flags=2 len=0
-C2S cmd=10 seq=6 flags=2 len=0
-C2S cmd=10 seq=7 flags=2 len=0
+C2S_END ConnectionResetError [WinError 10054] 远程主机强迫关闭了一个现有的连接。
