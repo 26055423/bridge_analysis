@@ -1297,6 +1297,86 @@ def decode_bar_history(payload: bytes, max_bars: int = 1_000_000) -> list[dict]:
     return results
 
 
+# ---------------------------------------------------------------- trade history (cmd 101)
+
+def trade_history_request(subtype: int, from_time: int, to_time: int) -> bytes:
+    """Command-101 trade-history request (subtype 32 = orders, 33 = deals)."""
+    if subtype not in (32, 33):
+        raise ValueError("trade history subtype must be 32 (orders) or 33 (deals)")
+    return bytes([subtype]) + struct.pack("<qqI", int(from_time), int(to_time), 0)
+
+
+def parse_deal(rec: bytes) -> dict:
+    """Parse a 672-byte history deal record (same base layout as a position)."""
+    if len(rec) != 672:
+        raise ValueError("deal record must be 672 bytes")
+    d = parse_position(rec)
+    d.update({
+        "time_ms": struct.unpack_from("<q", rec, 548)[0],
+        "profit_rate": _f64_at(rec, 240),
+        "margin_rate": _f64_at(rec, 248),
+        "contract_size": _f64_at(rec, 360),
+        "money_digits": _i32_at(rec, 372),
+    })
+    return d
+
+
+def decode_trade_history(payload: bytes) -> list[dict]:
+    """Decode a command-101 trade-history reply (subtype 32 orders / 33 deals).
+
+    The reply is a list of buckets, each either adding records or (action 0)
+    first listing tickets to remove. Returns records sorted by ticket.
+    """
+    n = len(payload)
+    if n < 9:
+        raise ValueError("trade history reply too short")
+    subtype = payload[0]
+    if subtype not in (32, 33):
+        raise ValueError(f"unknown trade history subtype {subtype}")
+    off = 1
+    watermark = struct.unpack_from("<i", payload, off)[0]
+    off += 4
+    buckets = struct.unpack_from("<i", payload, off)[0]
+    off += 4
+    if buckets < 0 or buckets > (n - off) // 12:
+        raise ValueError("invalid trade history bucket count")
+    rows: dict[int, dict] = {}
+    stride = 636 if subtype == 32 else 672
+    for _ in range(buckets):
+        off += 8                       # bucket id/date
+        action = struct.unpack_from("<i", payload, off)[0]
+        off += 4
+        if action == 1 or (subtype == 32 and action == 4):
+            continue
+        if action == 0:
+            cnt = struct.unpack_from("<i", payload, off)[0]
+            off += 4
+            if cnt < 0 or cnt > (n - off) // 8:
+                raise ValueError("invalid trade history removal count")
+            for _ in range(cnt):
+                ticket = struct.unpack_from("<Q", payload, off)[0]
+                off += 8
+                rows.pop(ticket, None)
+        else:
+            off += 4
+        cnt = struct.unpack_from("<i", payload, off)[0]
+        off += 4
+        if cnt < 0 or cnt > (n - off) // stride:
+            raise ValueError("invalid trade history record count")
+        for _ in range(cnt):
+            rec = payload[off:off + stride]
+            off += stride
+            row = parse_order(rec) if subtype == 32 else parse_deal(rec)
+            rows[row["ticket"]] = row
+        if action == 0:
+            if off + 16 > n:
+                raise ValueError("truncated trade history bucket")
+            off += 16
+    if off != n:
+        raise ValueError(f"{n - off} trailing trade history bytes")
+    return [rows[t] for t in sorted(rows)]
+
+
 def login_and_sync(host: str, port: int, login: int, password: str,
                    client_build: int, server_build_expected: int,
                    server_name: str, environment_text: str,
@@ -2294,6 +2374,20 @@ class MT5Session:
                 raise MT5ProtocolError("bar history exceeds the requested bar limit")
             before = oldest - 1
         return [latest[t] for t in sorted(latest)]
+
+    def history_deals(self, from_time: int, to_time: int, timeout: float = 60.0) -> list[dict]:
+        """Deal history via command 101 subtype 33 (broker-clock seconds)."""
+        if from_time >= to_time:
+            return []
+        body = self.request(101, trade_history_request(33, from_time, to_time), timeout)
+        return decode_trade_history(body)
+
+    def history_orders(self, from_time: int, to_time: int, timeout: float = 60.0) -> list[dict]:
+        """Order history via command 101 subtype 32 (broker-clock seconds)."""
+        if from_time >= to_time:
+            return []
+        body = self.request(101, trade_history_request(32, from_time, to_time), timeout)
+        return decode_trade_history(body)
 
     def find_symbol(self, name: str) -> dict | None:
         for s in self.state["symbols"]:
