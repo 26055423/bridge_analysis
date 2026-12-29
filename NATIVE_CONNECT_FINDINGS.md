@@ -306,8 +306,25 @@ Frida 捕获：
 - 这修正了此前“必须同账号 live terminal 活跃”的假设：活跃 terminal 不是必要条件；之前的 old-account/static 关闭是旧账号模板/模板字段问题，不是服务端强制 terminal session。当前验证的 standalone 路径使用一个捕获的静态 v2_template，但运行时完全不依赖 terminal、Frida 或 proxy。
 - HMAC/source32 通过真实 XAUUSD 成交验证；未修改 Tongpin。用户关闭的 live terminal 保持关闭，没有重新启动。
 
+## Follow-up 13（from-scratch 目标第一轮）：auth 模板其余字段可全部随机生成
+
+- 在无 terminal、无 Frida、无 proxy 条件下，使用 demo3 的 hello/sync 模板，进一步把 auth 中原本来自模板的字段全部随机化：
+  - `auth[0:8]` → 随机；
+  - `auth[56:72]`（S2）→ 随机；
+  - `auth[72:80]` → 随机；
+  - `auth[96:268]` → 随机 172B；
+  - 仅保留 `auth[8:24]=challenge_response`、`auth[24:56]=完整 SHA256(D||S1)` 的计算，以及 `auth[80:96]` 的零填充。
+- 结果：
+  - `login_ok=True`、`s252=4257B/flag=2`、`synchronized=True`、symbols=13039；
+  - XAUUSD 0.01 open `status=10009` 3609.38、close `status=10009` 3609.16；
+  - 最终 positions/orders 为空。
+- 结论：**auth 请求已经可以从零生成**（challenge + 完整 hash + 随机 S2/其余字段）；auth 模板不再需要。当前剩余静态内容只有 **hello 128B** 和 **sync 722B** 两个模板。
+- 下一步：随机化/构造 hello（并定位其中必须固定的字段），然后从 TLV 结构从零构造 sync。
+
 ## 产物
 
+- [`native_test/standalone_random_auth_xauusd_result.json`](native_test/standalone_random_auth_xauusd_result.json) — auth 其余字段全随机、无 terminal 的 XAUUSD 结果
+- [`native_test/test_demo3_auth_random.py`](native_test/test_demo3_auth_random.py) — auth 模板字段全随机化测试脚本
 - [`native_test/standalone_xauusd_result.json`](native_test/standalone_xauusd_result.json) — 无 terminal/Frida/proxy 的 native XAUUSD 开平仓结果
 - [`native_test/test_demo3_static_xauusd.py`](native_test/test_demo3_static_xauusd.py) — standalone static-auth + J_WRAP 修正 + XAUUSD 测试脚本
 - [`native_test/static_xauusd_result.json`](native_test/static_xauusd_result.json) — 静态 auth + 活跃 live terminal 的 native XAUUSD 开平仓结果

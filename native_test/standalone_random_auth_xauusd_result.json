@@ -1,0 +1,47 @@
+{
+  "account": 5060920701,
+  "terminal_processes_running": 0,
+  "terminal_active": false,
+  "frida_used": false,
+  "proxy_used": false,
+  "auth_template_fields_randomized": [
+    "auth[0:8]",
+    "auth[56:72] (S2)",
+    "auth[72:80]",
+    "auth[96:268]"
+  ],
+  "auth_fields_computed": [
+    "auth[8:24] challenge response",
+    "auth[24:56] full SHA256(D||S1)"
+  ],
+  "remaining_static_parts": [
+    "hello 128B",
+    "sync 722B"
+  ],
+  "sync_fix": "_J_WRAP_V2 extended ^ 0x44",
+  "login_ok": true,
+  "s252_len": 4257,
+  "s252_flag12": 2,
+  "synchronized": true,
+  "symbols": 13039,
+  "balance_before_trade": 98511.0,
+  "xauusd_open": {
+    "request_id": 512256468,
+    "status": 10009,
+    "deal": 59559532955,
+    "ticket": 59981187109,
+    "volume_units": 1000000,
+    "price": 3609.38
+  },
+  "xauusd_close": {
+    "request_id": 512256751,
+    "status": 10009,
+    "deal": 59559533027,
+    "ticket": 59981187187,
+    "volume_units": 1000000,
+    "price": 3609.16
+  },
+  "positions_after": [],
+  "orders_after": [],
+  "note": "All auth bytes except challenge/full-hash/S2 can be randomly generated; no terminal/Frida/proxy. Static template now only needed for hello and sync."
+}
