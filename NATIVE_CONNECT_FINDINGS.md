@@ -241,11 +241,14 @@ Frida 捕获：
   - Windows CryptoAPI sign hook 没看到 auth 生成调用；
   - 只拼装已知字段无法让静态 auth 通过（VM 内还有未显式化的生成/绑定状态）。
 - 下一步需要用 Stalker/VM 执行跟踪从 `.cod0` 的 `0x427d303` 附近回溯 auth 268B 的写入，或者找到 VM 中 auth 生成函数的内部实现。
+- 进一步把 auth 的 full hash 与 SHA256 实际调用对上：捕获 `0xfa1f20`（SHA256 final）的 32B 输出，其中 `1e606b3892e4eac819f2d0c4c1146653785d067598fcfef59ad5032e40f8d8d7` 正好等于 auth 明文 `[24:56]` 的完整 SHA256(D||S1)。该次 SHA256 final 的调用者同样在 `.cod0`，RVA **`0x427bc64`**；auth 252 发送调用者为 `.cod0 RVA 0x427d303`。
+- 这说明 auth 的 full-hash 计算也在 VM 内：`0x427bc64`（SHA256 final 调用点）和 `0x427d303`（auth 发送调用点）是后续 VM 追踪的两个锚点。仍未能复现 VM 内生成/绑定的完整逻辑。
 - 本轮仍未实现独立 auth；sync 的 native 修复已在此前完成。
 
 ## 产物
 
 - [`native_test/auth_backtrace.js`](native_test/auth_backtrace.js)、[`native_test/spawn_auth_backtrace.py`](native_test/spawn_auth_backtrace.py)、[`native_test/auth_backtrace_resolved.json`](native_test/auth_backtrace_resolved.json) — terminal auth 发送调用栈和 `.cod0` VM 定位
+- [`native_test/sha_auth_probe.js`](native_test/sha_auth_probe.js)、[`native_test/sha_final_probe.js`](native_test/sha_final_probe.js)、[`native_test/spawn_sha_probe.py`](native_test/spawn_sha_probe.py)、[`native_test/spawn_auth_sha.py`](native_test/spawn_auth_sha.py)、[`native_test/auth_sha_backtrace_resolved.json`](native_test/auth_sha_backtrace_resolved.json) — auth full hash 的 SHA256 final 调用者和 VM 锚点
 - [`native_test/test_sync_tag134.py`](native_test/test_sync_tag134.py)、[`native_test/sync_tag134_result.json`](native_test/sync_tag134_result.json) — tag134 修正后的 full-auth native sync 证据
 - [`native_test/auth_three_fresh.bin`](native_test/auth_three_fresh.bin) — 三个 fresh terminal auth 对照
 - [`native_test/spawn_terminal_auth_direct.py`](native_test/spawn_terminal_auth_direct.py) — 无 proxy 的 terminal auth 捕获 + 字段篡改

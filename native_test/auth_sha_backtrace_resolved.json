@@ -1,0 +1,17 @@
+{
+  "module_base": "0x7ff74d810000",
+  "auth_frame_hex": "10218f840fb8a9b11161d2f34e3e326124ab7335ab81421293acdfe594ab0696ce7625b930287ef80b192750e958674a111292c4bc30f8f29e4dd12b6778f48fb1a63de100fd424b1b987613623cdfb8f9af2e86becabae7629ba3a1c27dbe168735493d26c37a65e019211f40fb3c94832db1bf8e4db04a3c613a0d4a2dec93d48a0961874ba6a71dbc05bf0f2d15b77b8c451c723bf1fe0b435d9679b11fae1063ee8a98e94be00c331130ce8abc3ef2c4fc84c0386c0d8dd372e53dd51bf9fa7e6e74bed526cc3b3dff2dc3c1036535d9daf89a4547770cb2fe76ab9bfabd967689dd29837b4c3650e4e7c9b8d541122433a1e3baebfaddaad7dfd907fb8e94802cd6751fd3c26f850e07",
+  "auth_sha256_field": "1e606b3892e4eac819f2d0c4c1146653785d067598fcfef59ad5032e40f8d8d7",
+  "auth_sha256_field_equals_full_hash": true,
+  "sha_final_caller": {
+    "absolute": "0x7ff751a8bc64",
+    "rva": "0x427bc64",
+    "section": ".cod0"
+  },
+  "auth_send_caller": {
+    "absolute": "0x7ff751a8d303",
+    "rva": "0x427d303",
+    "section": ".cod0"
+  },
+  "notes": "The SHA256 final producing auth[24:56] is called from .cod0 VM 0x427bc64; auth 252 send is called from .cod0 0x427d303."
+}
