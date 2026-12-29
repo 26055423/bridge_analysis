@@ -86,12 +86,17 @@ else {
       const ctx = this.context;
       this.buf = ctx.rcx; this.len = ctx.rdx.toInt32();
       this.isS252 = (this.len === 3561);
+      this.isS251 = (this.len === 102);
     },
     onLeave(retval) {
       if (this.isS252) {
         send({event:'S252', tid:Process.getCurrentThreadId(), len:this.len,
               sessionKey:hexAt(this.buf.add(480),256), preF:hexAt(this.buf.add(788),128),
               s252Hex:hexAt(this.buf,3561)});
+      }
+      if (this.isS251) {
+        send({event:'S251', tid:Process.getCurrentThreadId(), len:this.len,
+              s251Hex:hexAt(this.buf,102)});
       }
     }
   });

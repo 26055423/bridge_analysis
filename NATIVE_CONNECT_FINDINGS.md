@@ -13,6 +13,7 @@
 
   不是当前代码里的 `HMAC(key = record, message = source32)`。旧代码的 HMAC 方向反而是正确的，提交 `ab36e4e` 把它改反了；对应的单元测试也把错误方向写成了断言。
 - **仅把方向改回来仍不能原生交易**。在进程内改回正确方向后，使用终端抓到的有效 800B record、压缩/不压缩、订阅 symbol、以及终端实际连接的 `116.62.120.28:1950`，command 108 仍然全部是 `ConnectionError: server closed the connection`。因此还存在第二个独立问题；当前不能认为原生交易已实现。
+- **第二个核心问题已定位到 auth/sync 层级**：静态 v2_template auth 登录只能得到 `s252` 3561B / offset12=0 的 limited session；用终端针对当前 S1 现场生成的 auth 请求可得到 `s252` 3129B / offset12=2 的 full-auth session（TLV28/35 为 480/288）。但 full-auth 之后原生 sync 仍被服务器关闭；`_login_v2` 同时硬编码了 s252 3561 和 sync 1028。source32/HMAC 目前尚未在完成登录后被服务端验证。
 - **XAUUSD 复测（市场开盘）也不能解决**：`116.62.120.28:1950` 的 build 6416 端点登录成功，实时报价 XAUUSD bid/ask = 3592.93/3593.72，说明市场是开的；原生发送 0.01 lot XAUUSD 市价单（使用正确 HMAC、终端同款 `placed_type=1`/`deviation=100`/`expert_id=6416`、`fill_policy=1`）仍然在收到 TradeResult 前 `server closed the connection`，没有成交/持仓。可见问题不是“市场休市”，也不是 AAPL/FX 特例。
 - 终端账户在同一时间段能从终端成功发送 AAPL 市价单（服务端返回 `Market closed`，无成交），说明账户/交易权限本身没有问题；问题在原生会话或 108 的会话/报文路径。
 - **端点变化**：`194.164.179.214:443` 现在 251 challenge 宣告 server build **6418**（6416 profile 会报 `unexpected 251 challenge payload`）；`116.62.120.28:1950` 仍宣告 build 6416。继续测 6416 时应使用 1950 端点，或更新 profile/代码到 6418。
@@ -125,6 +126,18 @@ Frida 捕获：
 - `native_trade.py` 的 `new_session()` 和 `own_native_login.py` 不设置 `session.v2_template`；只有 `native_session.py` 设置。直接跑 README 的 CLI 仍走旧握手，不能用于本次 6416 原生测试。
 - `send_trade` 的 “auth TLV 27 missing” 错误文案对 6416 已不适用。
 
+## Follow-up 2（08:34–08:44）：终端 auth 换取 full-auth session，但 nativesync 仍被关闭
+
+- 用 profile/fresh hello/auth/sync、K1/S2 更新，原生登录请求的 `s252` 一直是 **3561B、header offset 12 = 0**，属于 limited session。
+- 设计了跨连接 auth handoff：原生连接先拿到 s251 challenge S1，终端登录时用 Frida 把它收到的 s251 challenge 改成这个 S1；终端随后生成的 268B auth request 交给原生连接发送。这样原生连接拿到的仍是 **3129B、offset 12 = 2** 的 full-auth s252（TLV28 长度 480、TLV35 长度 288；普通 limited 为 3561B、840/360）。s252 的 `offset 12 = 2` 与 full auth 强相关。
+- 验证 K1：终端的 `auth[24:40] == SHA256(D||S1)[:16]`；`auth[8:24] == challenge_response(S1)`。因此 auth 的 K1/challenge 算法是对的，但 **静态 v2_template 的 auth 只能换到 limited session (flag 0)**。
+- 原生代码的 `_login_v2` 硬编码 `len(s252) == 3561`；把长度检查放宽后，终端 auth 换来的 full-auth s252 被解析，但随后服务器在 **sync 阶段仍关闭连接**。
+- 尝试了以下组合，均仍在 sync 阶段被关闭：
+  - profile sync 1028B；
+  - 终端 XAUUSD sync 722B；
+  - 让原生 hello 使用终端同一个 hello，并用终端 s251 改写服务端 challenge 后再发送终端 auth（hello 对齐后仍然收到 full-auth 3129B s252，然后 sync 关闭）。
+- 结论更新：目前最强的阻塞点已经不是单纯的 HMAC/source32，而是 **有限 auth vs full auth** 以及 **full-auth s252 对应的 sync 请求**。终端 auth 可以让原生拿到 full-auth s252，但 native 现有 sync template 无法完成 sync；可能需要用 terminal 生成的、对应 480/288 challenge 程序的 sync，或解析 s252 TLV28/35 后重建同步请求。
+
 ## Follow-up（07:00–07:20）：终端 XAUUSD 成功、真实 LZO、s252 会话差异
 
 - 终端侧 0.01 lot XAUUSD 市价单成交并自动平仓：buy 3595.30、sell 3594.77，余额 99999.74，最终 0 positions / 0 orders。这说明市场、账户、终端签名和交易路径都正常。
@@ -158,6 +171,9 @@ Frida 捕获：
 - [`native_test/test_fresh_auth_lzo_patch.py`](native_test/test_fresh_auth_lzo_patch.py)、[`native_test/test_fresh_template_lzo_patch.py`](native_test/test_fresh_template_lzo_patch.py) — 新 auth/hello/sync 测试
 - [`native_test/test_k1_auth.py`](native_test/test_k1_auth.py)、[`native_test/test_fresh_auth_k1_s252.py`](native_test/test_fresh_auth_k1_s252.py)、[`native_test/test_fresh_k1s2_s252.py`](native_test/test_fresh_k1s2_s252.py) — K1/S2/s252 对照
 - [`native_test/native_probe_xauusd.mq5`](native_test/native_probe_xauusd.mq5)、[`native_test/native_probe_aapl.mq5`](native_test/native_probe_aapl.mq5) — 终端探针脚本
+- [`native_test/terminal_auth_capture.js`](native_test/terminal_auth_capture.js)、[`native_test/attach_terminal_auth.py`](native_test/attach_terminal_auth.py) — 终端 hello/auth 捕获、s251 challenge 改写
+- [`native_test/test_terminal_auth_session.py`](native_test/test_terminal_auth_session.py)、[`native_test/test_terminal_hello_auth_session.py`](native_test/test_terminal_hello_auth_session.py) — 跨连接 auth/full-auth handoff 测试
+- [`native_test/native_s252_unexpected.bin`](native_test/native_s252_unexpected.bin)、[`native_test/terminal_auth_for_s1.bin`](native_test/terminal_auth_for_s1.bin)、[`native_test/terminal_hello.bin`](native_test/terminal_hello.bin) — full-auth s252/auth/hello 证据
 
 ## 下一步
 
