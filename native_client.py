@@ -1657,7 +1657,11 @@ def build_environment_text():
         os_id = str(winreg.QueryValueEx(key, "ProductId")[0])
     except Exception:
         os_id = ""
-    os_ver = _fit(f"Windows {platform.release()} build {sys.getwindowsversion().build:05d}", 22)
+    try:
+        win_build = sys.getwindowsversion().build
+    except AttributeError:  # non-Windows host: the field is free-form metadata
+        win_build = 22000
+    os_ver = _fit(f"Windows {platform.release()} build {win_build:05d}", 22)
     os_id = _fit(os_id, 23)
     computer = _fit(socket.gethostname().upper(), 10)
     text = (f"file={CLIENT_FILE_NAME}\tversion={CLIENT_FILE_VERSION}\t"
