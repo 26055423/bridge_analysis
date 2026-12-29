@@ -189,8 +189,38 @@ Frida 捕获：
 - 额外验证：同 session 的 AAPL 市价单返回 `status=10018`（Market closed），无成交，和终端行为一致，进一步确认 HMAC/session 被接受。
 - 账号状态：`10014273545` 0 positions / 0 orders；live terminal PID 15580（账号 5060920701）未操作；Tongpin 未修改。
 
+## Follow-up 6（09:10–10:10，standalone goal round 1）：auth 的完整 SHA256(D||S1) 是 full-auth 的关键
+
+- 对比终端现场 auth 与静态 `v2_template` auth（均 268B）发现：
+  - `auth[8:24] = challenge_response(S1)`
+  - `auth[24:56]` 是 **完整的 32 字节 `SHA256(D||S1)`**，不是只有 16 字节 K1；
+  - 也就是说之前代码写的 `auth[24:40]=...[:16]` 只填了前一半，`auth[40:56]` 留下了旧会话的第二半。
+- 用终端现场 auth 做逐字段篡改（每次只改一个字段），结果：
+
+  | 篡改 | s252 结果 |
+  |---|---|
+  | 不改（正常 terminal auth） | 3489B / flag12=2 full |
+  | `auth[96:268]` 清零 | 3489B / flag12=2 full |
+  | `auth[0:8]` 随机 | 3489B / flag12=2 full |
+  | `auth[72:80]` 随机 | 3489B / flag12=2 full |
+  | `auth[56:72]`（S2）随机 | 3489B / flag12=2 full |
+  | `auth[40:56]` 清零 | 3489B / flag12=0 limited |
+  | `auth[40:56]` 随机 | 3489B / flag12=0 limited |
+
+  结论：`auth[40:56]`（即 SHA256(D||S1) 的后 16B）是 full/limited 的关键；auth tail、`[0:8]`、`[72:80]`、S2 都不是 terminal 独有输入。
+- 但是，仅把静态 auth 的 `[24:56]` 更新为完整 SHA256(D||S1)，仍不能直接复用：
+  - profile hello + profile auth + 完整 hash → server closed；
+  - 旧 terminal hello/auth 对 + 完整 hash/S2 随机 → server closed；
+  - 新 terminal hello + 静态 auth + 完整 hash → server closed。
+- 因此目前还剩 **hello/auth 的新鲜度或配对校验**（以及可能的其他服务端状态）没有复现；不能把“改成 32B hash”当作 standalone 已完成。下一步需要隔离：同一新 hello 下，terminal auth 与静态 auth 的差异字段，找出导致 close 的剩余约束；然后再处理 full-auth sync（目前仍依赖终端生成的 sync）。
+- 当前 Tongpin 源码仍只写 `auth[24:40]`；即使只做最小修正，至少也要把 `[24:56]` 写成完整 SHA256(D||S1)。
+
 ## 产物
 
+- [`native_test/auth_three_fresh.bin`](native_test/auth_three_fresh.bin) — 三个 fresh terminal auth 对照
+- [`native_test/spawn_terminal_auth_direct.py`](native_test/spawn_terminal_auth_direct.py) — 无 proxy 的 terminal auth 捕获 + 字段篡改
+- [`native_test/test_hello_auth_factorial.py`](native_test/test_hello_auth_factorial.py)、[`native_test/test_fullhash_static.py`](native_test/test_fullhash_static.py)、[`native_test/test_terminalpair_static.py`](native_test/test_terminalpair_static.py)、[`native_test/test_freshhello_static.py`](native_test/test_freshhello_static.py) — 静态 auth/full-hash/hello 组合测试
+- [`native_test/pair_hello.bin`](native_test/pair_hello.bin)、[`native_test/pair_auth.bin`](native_test/pair_auth.bin) — 旧 terminal hello/auth 对
 - [`native_test/xauusd_native_result.json`](native_test/xauusd_native_result.json)、[`native_test/xauusd_sync_success.log`](native_test/xauusd_sync_success.log)、[`native_test/xauusd_native_s252.bin`](native_test/xauusd_native_s252.bin)、[`native_test/xauusd_terminal_sync.bin`](native_test/xauusd_terminal_sync.bin) — XAUUSD native 成交/同步证据
 - [`native_test/test_xauusd_full.py`](native_test/test_xauusd_full.py) — full-auth sync + native XAUUSD 开平仓测试脚
 - [`native_test/sync_handoff_success.log`](native_test/sync_handoff_success.log)、[`native_test/native_sync_result.json`](native_test/native_sync_result.json) — full-auth sync/native TradeResult 证据
