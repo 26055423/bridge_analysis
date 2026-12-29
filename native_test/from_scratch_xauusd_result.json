@@ -1,0 +1,50 @@
+{
+  "account": 5060920701,
+  "terminal_processes_running": 0,
+  "terminal_active": false,
+  "frida_used": false,
+  "proxy_used": false,
+  "uses_v2_template_file": false,
+  "uses_native_profile_file": false,
+  "generated": [
+    "hello 128B",
+    "auth 268B",
+    "sync 722B"
+  ],
+  "hardcoded_protocol_constants": {
+    "hello[8]": "0",
+    "hello[10:14]": "10 19 4d 51",
+    "hello[24:32]": "zeros",
+    "hello[32:48]": "52ec3978fac915737cad7a5e3e0b52ce",
+    "sync_tag108": "45e8281421b64f45",
+    "sync_tag24": 80703811997,
+    "sync_tag22": "010000000000000000",
+    "sync_environment": "terminal64.exe/version=6416/cert/OS/computer string (embedded constant)",
+    "sync_other_fixed_tags": "34=-1,39=0,25=0,132=empty,40=12*0+md5(empty),103=12*0,17=16*0"
+  },
+  "login_ok": true,
+  "s252_len": 4257,
+  "s252_flag12": 2,
+  "synchronized": true,
+  "symbols": 13039,
+  "balance_before_trade": 98426.0,
+  "xauusd_open": {
+    "request_id": 512503717,
+    "status": 10009,
+    "deal": 59559567171,
+    "ticket": 59981222537,
+    "volume_units": 1000000,
+    "price": 3610.23
+  },
+  "xauusd_close": {
+    "request_id": 512503939,
+    "status": 10009,
+    "deal": 59559567181,
+    "ticket": 59981222547,
+    "volume_units": 1000000,
+    "price": 3610.04
+  },
+  "positions_after": [],
+  "orders_after": [],
+  "note": "Self-contained native login/sync/XAUUSD with no v2_template, no terminal, no Frida, no proxy. Only protocol/environment constants remain hardcoded."
+}

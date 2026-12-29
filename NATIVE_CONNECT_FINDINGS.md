@@ -334,8 +334,26 @@ Frida 捕获：
 - 因此 hello 仍需两个协议常量区域：`[8:16]` 的固定位（`00 ?? 10 19 4d 51 ?? ??`）和 `[32:48]` 的 16B 常量；其余字段可随机生成。当前静态模板只剩 **sync 722B**。
 - 下一步：按 TLV 从零构造 sync（tag 34/39/108/139/25/22/24/132/127/7/40/103/17/88/134），不再依赖 722B 截图。
 
+## Follow-up 15（去模板目标完成）：无 v2_template 的自包含 native 登录/XAUUSD
+
+- 新增 [`native_test/test_from_scratch.py`](native_test/test_from_scratch.py)：不读取 `demo3_v2_template.json`，也不读取 `native_profile_6416.json`；脚本内部自带所有协议常量并从零构造 hello/auth/sync。
+- 构造内容：
+  - hello 128B：随机区域 + 固定的 `[8]=0`、`[10:14]=10 19 4d 51`、login/zeros、`[32:48]=52ec3978fac915737cad7a5e3e0b52ce`；
+  - auth 268B：challenge + 完整 `SHA256(D||S1)` + 随机 S2 + 随机其余字段 + `[80:96]` 零；
+  - sync 722B：按 TLV 从零拼装 tag 34/39/108/139/25/22/24/132/127/7/40/103/17/88/134，其中 127 是内嵌的终端环境常量，88/134/7 由 native 计算。
+- 无 terminal、无 Frida、无 proxy 条件下：
+  - `login_ok=True`
+  - `s252=4257B/flag=2`
+  - `synchronized=True`、symbols=13039、balance=98426.0
+  - XAUUSD 0.01 开仓/平仓成功：open status=10009/价格 3610.23，close status=10009/价格 3610.04；
+  - 最终 0 positions / 0 orders。
+- 结论：静态 `v2_template` 依赖已经去除；hello/auth/sync 均可由 native 构造。仍硬编码的是协议常量/客户端环境字符串（包括 terminal 版本/证书信息/OS/computer 等），它们不是会话模板；如果要求连这些环境常量也必须从运行环境重新采集，需要另行处理（不改验证路径）。
+
 ## 产物
 
+- [`native_test/test_from_scratch.py`](native_test/test_from_scratch.py) — 不读取 v2_template/profile 的自包含 native 登录/交易测试
+- [`native_test/from_scratch_xauusd_result.json`](native_test/from_scratch_xauusd_result.json) — 自包含 from-scratch 登录与 XAUUSD 结果
+- [`native_test/test_demo3_scratch_sync.py`](native_test/test_demo3_scratch_sync.py) — 从 TLV 构造 sync 的中间验证
 - [`native_test/scratch_auth_hello_progress.json`](native_test/scratch_auth_hello_progress.json) — auth/hello 从零生成进度与失败对照
 - [`native_test/test_demo3_fresh_hello.py`](native_test/test_demo3_fresh_hello.py) — hello 随机区域 + auth 随机 + sync 模板成功测试
 - [`native_test/test_demo3_fresh_hello_all.py`](native_test/test_demo3_fresh_hello_all.py)、[`native_test/test_demo3_hello_varA.py`](native_test/test_demo3_hello_varA.py)、[`native_test/test_demo3_hello_varB.py`](native_test/test_demo3_hello_varB.py) — hello 常量定位失败对照
