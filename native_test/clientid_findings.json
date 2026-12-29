@@ -1,0 +1,49 @@
+{
+  "client_id_hex": "52ec3978fac915737cad7a5e3e0b52ce",
+  "required": true,
+  "random_client_id_test": "test_scratch_clientid_random.py: random hello[32:48] with working from-scratch auth/sync failed at auth (server closed)",
+  "found_in_terminal_pe": false,
+  "found_in_files": false,
+  "file_search_roots": [
+    "D:\\Projects\\mt5_6416_probe",
+    "C:\\Users\\PC\\AppData\\Roaming\\MetaQuotes"
+  ],
+  "file_search_patterns": [
+    "raw 16B",
+    "ASCII hex",
+    "UTF-16 hex",
+    "hyphenated UUID ASCII/UTF-16"
+  ],
+  "registry": "MetaQuotes registry keys absent; whole-HKCU string search aborted/inconclusive; not fully searched",
+  "memory_scans": [
+    {
+      "run": "early",
+      "tags": "0.2s,0.5s,1s,1.5s,2s,3s",
+      "result": "0 hits; terminal authorized at ~6s"
+    },
+    {
+      "run": "normal",
+      "tag": "3s",
+      "hits": [
+        "0x90425ff04c",
+        "0x90425ff130"
+      ],
+      "region": "0x90425fd000 size=12288"
+    },
+    {
+      "run": "normal",
+      "tag": "8s",
+      "hits": [
+        "0x90425ff04c",
+        "0x90425ff130",
+        "0x90435fdfe4",
+        "0x1dd80c508df",
+        "0x1dd80c9ce82"
+      ]
+    }
+  ],
+  "memory_region_contents": "12KB region contains access-point text agent7.mql5.net:443, GUID 587D1B89-A728-B660-898F-1226073D0AE7, and two copies of client ID",
+  "common_ini_environment_test": "changed common.ini Environment from F008... to AB*48; terminal still authorized and hello client ID remained 52ec...; therefore not derived from common.ini Environment",
+  "fresh_install_test": "fresh portable install could not reach 1950 AS1 (only 443 attempts), so no hello/client ID captured; per-install vs machine origin inconclusive",
+  "conclusion": "Client ID is a required client constant; not plaintext in terminal64.exe or searched files; appears in memory only after login/auth; likely persisted encrypted or generated at runtime. Source not yet located; next step hardware watchpoint/Stalker on the client-ID write or a fresh install with usable 1950 access point."
+}

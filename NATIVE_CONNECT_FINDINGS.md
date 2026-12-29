@@ -399,8 +399,29 @@ Frida 捕获：
   - 最终 0 positions / 0 orders。
 - 结论：file/version/cert_company/cert_issuer/cert_serial、hello 固定 4B 已能从 PE 静态提取；唯一无法从 PE 原文提取的客户端常量是 hello 的 16B client ID；sync tag25/tag103/tag132 等是协议格式常量，不在 PE 数据中。
 
+## Follow-up 19：尝试定位 hello client ID 的来源
+
+- 目标 client ID：`52ec3978fac915737cad7a5e3e0b52ce`。
+- 随机化测试：在最终 from-scratch 路径上把 `hello[32:48]` 随机化，服务端在 auth 阶段关闭（`server closed`）；该 client ID 是**必需**的，不是可随机字段。
+- 静态搜索：
+  - PE 原始/反向/ASCII/UTF-16 均未找到；
+  - 搜索 `D:\Projects\mt5_6416_probe` 与 `C:\Users\PC\AppData\Roaming\MetaQuotes` 中文件（raw 16B、ASCII、UTF-16、hyphenated UUID）均未找到；
+  - 改 `common.ini` 的 `Environment` 为 `AB*48` 后 terminal 仍授权，hello 的 client ID 仍是 `52ec...`，排除 `common.ini Environment` 直接来源。
+- 运行时内存：
+  - 登录前 0.2–3s 内存扫描 0 命中；terminal 在约 6s 才 authorized；
+  - 登录后命中一个 12KB 的 rw 区域（如 `0x90425fd000` 区域内的 `0x90425ff04c`、`0x90425ff130` 两处），之后在多个堆区域出现副本；
+  - 该区域包含 `agent7.mql5.net:443`、GUID `587D1B89-A728-B660-898F-1226073D0AE7`，以及两处 client ID；client ID 不是以明文出现在文件中。
+- 未能完成的部分：
+  - 当时整个 HKCU 字符串搜索因耗时被中止，registry 二进制值未完整排查；
+  - 新建的 fresh portable install 无法用 1950 AS1 登录（只尝试 443），未能取得 fresh hello 的 client ID，因此“按安装持久化 vs 机器派生”尚未区分；
+  - 尚未用 hardware watchpoint/Stalker 抓到 client ID 的运行时生成/解密点。
+- 结论：client ID 是必需的客户端常量，不在 PE/配置文件中以明文存在，只在登录后内存中出现；更可能来自加密持久化或运行时生成。来源尚未最终定位，继续需要硬件 watchpoint/Stalker 或可用的 fresh install。
+
 ## 产物
 
+- [`native_test/clientid_findings.json`](native_test/clientid_findings.json) — client ID 搜索/内存实验结论
+- [`native_test/clientid_scan.js`](native_test/clientid_scan.js)、[`native_test/spawn_clientid_scan.py`](native_test/spawn_clientid_scan.py)、[`native_test/clientid_early_scan.js`](native_test/clientid_early_scan.js)、[`native_test/spawn_clientid_early.py`](native_test/spawn_clientid_early.py)、[`native_test/attach_dump_clientid.py`](native_test/attach_dump_clientid.py) — 内存扫描/抓取脚本
+- [`native_test/test_scratch_clientid_random.py`](native_test/test_scratch_clientid_random.py) — 随机 client ID 对照
 - [`native_test/extract_terminal_constants.py`](native_test/extract_terminal_constants.py) — 从 6416 terminal64.exe 静态提取版本/签名/hello 固定位
 - [`native_test/terminal_constants_result.json`](native_test/terminal_constants_result.json) — 提取结果
 - [`native_test/test_from_scratch_full.py`](native_test/test_from_scratch_full.py) — 使用 PE 提取常量的最终自包含测试
