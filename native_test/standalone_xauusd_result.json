@@ -1,0 +1,34 @@
+{
+  "account": 5060920701,
+  "terminal_processes_running": 0,
+  "terminal_active": false,
+  "frida_used": false,
+  "proxy_used": false,
+  "auth_source": "static demo3 hello/auth; auth[24:56]=full SHA256(D||S1); S2 random; no terminal auth handoff",
+  "sync_source": "demo3 sync 722 + J_WRAP_V2 extended ^ 0x44",
+  "login_ok": true,
+  "s252_len": 4257,
+  "s252_flag12": 2,
+  "synchronized": true,
+  "symbols": 13039,
+  "balance_before_trade": 98573.0,
+  "xauusd_open": {
+    "request_id": 511904389,
+    "status": 10009,
+    "deal": 59559489987,
+    "ticket": 59981142395,
+    "volume_units": 1000000,
+    "price": 3605.85
+  },
+  "xauusd_close": {
+    "request_id": 511904950,
+    "status": 10009,
+    "deal": 59559490038,
+    "ticket": 59981142451,
+    "volume_units": 1000000,
+    "price": 3605.47
+  },
+  "positions_after": [],
+  "orders_after": [],
+  "note": "Standalone native login/sync and XAUUSD round trip with no MT5 terminal process, no Frida and no proxy."
+}

@@ -290,8 +290,26 @@ Frida 捕获：
 - 这验证了：在 live terminal 已登录的前提下，native 可独立完成 auth 完整 hash、sync 的 J_WRAP 修正、HMAC/source32 和 XAUUSD command 108；**不需要 terminal 现场 auth，也不需 proxy**。
 - 仍缺的只有“无活跃 terminal session”对照：旧账号无已授权 terminal session 时静态 auth 仍 close；live terminal 是用户的实时终端，未获授权停用。因此“完全无 terminal”尚未确认；若服务端强制活跃 terminal session，则该目标在服务端策略上不可实现。
 
+## Follow-up 12（最终）：完全无 terminal 的 standalone native 登录与 XAUUSD 交易成功
+
+- 用户关闭 live terminal 后，机器上 terminal64 进程数为 **0**；未启动 Frida、未启动 proxy。native 使用账号 `5060920701` 的静态 `demo3` 模板独立完成：
+  - 静态 auth 的 `auth[24:56]` 填完整 `SHA256(D||S1)`，S2 随机；
+  - sync 使用 `demo3` 722B 模板，`_J_WRAP_V2` extended 修正 `^ 0x44`；
+  - 无 terminal 现场 auth、无 terminal 生成 sync、无 Frida、无 proxy。
+- 结果：
+  - `login_ok=True`
+  - `s252=4257B / flag=2` full
+  - `synchronized=True`、symbols=13039、balance=98573.0、positions=0/orders=0
+  - XAUUSD 0.01 open：`status=10009`，deal `59559489987`，ticket `59981142395`，价格 3605.85；
+  - XAUUSD close：`status=10009`，deal `59559490038`，ticket `59981142451`，价格 3605.47；
+  - 最终 positions=[]、orders=[]。
+- 这修正了此前“必须同账号 live terminal 活跃”的假设：活跃 terminal 不是必要条件；之前的 old-account/static 关闭是旧账号模板/模板字段问题，不是服务端强制 terminal session。当前验证的 standalone 路径使用一个捕获的静态 v2_template，但运行时完全不依赖 terminal、Frida 或 proxy。
+- HMAC/source32 通过真实 XAUUSD 成交验证；未修改 Tongpin。用户关闭的 live terminal 保持关闭，没有重新启动。
+
 ## 产物
 
+- [`native_test/standalone_xauusd_result.json`](native_test/standalone_xauusd_result.json) — 无 terminal/Frida/proxy 的 native XAUUSD 开平仓结果
+- [`native_test/test_demo3_static_xauusd.py`](native_test/test_demo3_static_xauusd.py) — standalone static-auth + J_WRAP 修正 + XAUUSD 测试脚本
 - [`native_test/static_xauusd_result.json`](native_test/static_xauusd_result.json) — 静态 auth + 活跃 live terminal 的 native XAUUSD 开平仓结果
 - [`native_test/test_demo3_static_xauusd.py`](native_test/test_demo3_static_xauusd.py) — 静态 auth + J_WRAP 修正 + XAUUSD 测试脚本
 - [`native_test/live_terminal_static_login.json`](native_test/live_terminal_static_login.json) — 静态 auth + 活跃 live terminal 的 full native 登录结果
