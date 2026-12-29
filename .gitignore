@@ -6,3 +6,7 @@ terminal64_full_disasm.txt
 # Python
 __pycache__/
 *.pyc
+
+# local credentials
+.env
+.DS_Store
