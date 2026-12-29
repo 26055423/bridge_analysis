@@ -42,7 +42,7 @@ else {
       } catch (e) { send({event:'S251_PATCH_FAIL', err:e.toString()}); }
     }
   });
-  function checkAuthBuffer(sock, bufPtr, len) {
+  function checkAuthBuffer(sock, bufPtr, len, context) {
     if (len < 9) return;
     try {
       const cmd = bufPtr.readU8();
@@ -56,7 +56,9 @@ else {
       if (cmd !== 252) return;
       const plen = bufPtr.add(1).readS32();
       if (plen < 0 || plen > 1000000 || 9 + plen > len) return;
-      send({event:'AUTH_FRAME', sock, plen, payloadHex:hexAt(bufPtr.add(9), plen)});
+      let bt = [];
+      try { if (context) bt = Thread.backtrace(context, Backtracer.ACCURATE).slice(0,16).map(a => DebugSymbol.fromAddress(a).toString()); } catch (e) {}
+      send({event:'AUTH_FRAME', sock, plen, payloadHex:hexAt(bufPtr.add(9), plen), bt});
     } catch (e) {}
   }
   const ws2 = Process.findModuleByName('ws2_32.dll');
@@ -68,14 +70,14 @@ else {
       return null;
     }
     const sendAddr = exportAddr('send');
-    if (sendAddr) Interceptor.attach(sendAddr, { onEnter(args) { try { checkAuthBuffer(args[0].toString(), args[1], args[2].toInt32()); } catch(e) {} } });
+    if (sendAddr) Interceptor.attach(sendAddr, { onEnter(args) { try { checkAuthBuffer(args[0].toString(), args[1], args[2].toInt32(), this.context); } catch(e) {} } });
     const wsaAddr = exportAddr('WSASend');
     if (wsaAddr) Interceptor.attach(wsaAddr, { onEnter(args) { try {
       const bufs = args[1], count = args[2].toInt32();
       for (let i=0; i<count; i++) {
         const len = bufs.add(i*16).readU32();
         const p = bufs.add(i*16+8).readPointer();
-        checkAuthBuffer(args[0].toString(), p, len);
+        checkAuthBuffer(args[0].toString(), p, len, this.context);
       }
     } catch(e) {} } });
   }

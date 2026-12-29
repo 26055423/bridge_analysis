@@ -229,6 +229,7 @@ Frida 捕获：
   - terminal sync 的 tag 134 为 `0xca01f7f3d435130b`，native 计算为 `0xca01f7f3d435134f`，正好相差 `0x44`（XOR 和减法均为 0x44）；反推 f35 也正好差 0x44；
   - 将 tag 134 修正为 `extended ^ 0x44` 后，native `login_ok = True`，s252 仍是 3489B/flag2，source32 正常，随后 AAPL command 108 返回 `status=10018`（Market closed），positions/orders 均为 0。
 - 这说明 **full-auth 的 command-12 sync 不再需要 terminal 生成**；当前 terminal 仅剩“生成 auth 请求”这一项依赖。`login_value_wrapper_v2` 的 extended/tag134 路径中有一个与 terminal 差 0x44 的常量/求解误差，后续应修正 `_J_WRAP_V2` 或 f35 求解。
+- 已进一步定位：把 `_J_WRAP_V2` 从 `0x4367468243407` 改成 `0x4367468243443`（即 XOR 0x44）后，用同一 S1/s252 计算得到 `extended = 0xca01f7f3d435130b`，与 terminal sync 的 tag134 完全一致；tag88 也仍一致。因此 0x44 偏差来自 `_J_WRAP_V2` 常量，而不是 f35 求解器。
 - 静态 auth 仍然被服务器 close；因此独立 native 登录还差 auth 请求的剩余绑定。
 
 ## 产物
