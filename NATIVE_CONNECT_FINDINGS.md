@@ -149,6 +149,20 @@ Frida 捕获：
 - 原生 source32 的本地公式仍与终端 KAT 一致；由于 108 始终被关闭，还缺少服务端侧的直接验证。
 - 当前 443 接入点已升到 **build 6418**；`116.62.120.28:1950` 仍为 build 6416。XAUUSD 终端交易走 1950。
 
+## Follow-up 3（08:49–08:54）：账号 5060920701 也不是账号权限问题
+
+- 用隔离终端登录用户提供的账号 `5060920701`（MA DEMO3 / Forex Hedged JPY），捕获其自身模板：
+  - hello 128B（offset 16 的 login = 5060920701）
+  - auth 268B
+  - sync 722B
+  - 终端 s252：**4257B、offset12 = 2**（full auth）
+- 把该账号自己的模板交给原生登录（只放宽 s252=3561 和 sync=1028 的硬编码）：
+  - 原生拿到 **s252 4257B、offset12 = 0**（limited session）
+  - 随后服务器关闭连接
+- 这与旧账号 `10014273545` 的表现完全同型：终端侧 full auth（flag 2），原生静态模板仍 limited（flag 0），长度差异只是账号/会话数据不同。因此当前观察不支持“旧账号权限问题”；问题仍在 native 的 auth 生成/session。
+- 用旧账号模板只改 hello login/K1/S2 去登录 `5060920701` 会在拿到 s252 前被关闭；新账号必须使用自己的模板（至少 hello/auth/sync）。
+- 本次没有 attach 到 live terminal PID 15580；隔离终端和原生连接均未执行交易。新账号密码未写入 bridge_analysis。
+
 ## 产物
 
 - [`native_test/terminal_hmac_kat.json`](native_test/terminal_hmac_kat.json) — 终端有效 108 record/source32/signature KAT
@@ -171,6 +185,9 @@ Frida 捕获：
 - [`native_test/test_fresh_auth_lzo_patch.py`](native_test/test_fresh_auth_lzo_patch.py)、[`native_test/test_fresh_template_lzo_patch.py`](native_test/test_fresh_template_lzo_patch.py) — 新 auth/hello/sync 测试
 - [`native_test/test_k1_auth.py`](native_test/test_k1_auth.py)、[`native_test/test_fresh_auth_k1_s252.py`](native_test/test_fresh_auth_k1_s252.py)、[`native_test/test_fresh_k1s2_s252.py`](native_test/test_fresh_k1s2_s252.py) — K1/S2/s252 对照
 - [`native_test/native_probe_xauusd.mq5`](native_test/native_probe_xauusd.mq5)、[`native_test/native_probe_aapl.mq5`](native_test/native_probe_aapl.mq5) — 终端探针脚本
+- [`native_test/demo3_v2_template.json`](native_test/demo3_v2_template.json) — 账号 5060920701 隔离终端捕获的 hello/auth/sync 模板
+- [`native_test/frames_demo3.log`](native_test/frames_demo3.log) — 账号 5060920701 登录帧捕获
+- [`native_test/test_account_5060920701.py`](native_test/test_account_5060920701.py)、[`native_test/test_demo3_native.py`](native_test/test_demo3_native.py) — 5060920701 原生登录测试
 - [`native_test/terminal_auth_capture.js`](native_test/terminal_auth_capture.js)、[`native_test/attach_terminal_auth.py`](native_test/attach_terminal_auth.py) — 终端 hello/auth 捕获、s251 challenge 改写
 - [`native_test/test_terminal_auth_session.py`](native_test/test_terminal_auth_session.py)、[`native_test/test_terminal_hello_auth_session.py`](native_test/test_terminal_hello_auth_session.py) — 跨连接 auth/full-auth handoff 测试
 - [`native_test/native_s252_unexpected.bin`](native_test/native_s252_unexpected.bin)、[`native_test/terminal_auth_for_s1.bin`](native_test/terminal_auth_for_s1.bin)、[`native_test/terminal_hello.bin`](native_test/terminal_hello.bin) — full-auth s252/auth/hello 证据

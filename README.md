@@ -6,7 +6,7 @@
 
 preF 不是客户端本地生成的；它是服务器 s252 明文字段 `s252[788:916]`。`s252 = startup_decrypt(f.payload)`（默认 `STARTUP_KEY`，T 流密码 RVA `0xfa1520`）；F 只做 `R128 = F_D(preF)`。详见 [PREF_DYNAMIC_FINDINGS.md](PREF_DYNAMIC_FINDINGS.md) 第 0 节。
 
-2026-12-29 原生连接测试暴露了一个新的关键结论：终端 6416 的有效 command 108 是 `HMAC-SHA256(key=32B source32, msg=800B record)`，而当前 Tongpin 提交 `ab36e4e` 把它改成了反向；隔离终端 KAT 和进程内修正测试见 [NATIVE_CONNECT_FINDINGS.md](NATIVE_CONNECT_FINDINGS.md)。即使修正方向，原生 108 仍被服务端关闭：终端侧 0.01 XAUUSD 已成功成交并平仓，但原生 XAUUSD、终端真实 LZO envelope、fresh auth/hello/sync 和 K1/S2 更新测试都被关闭。进一步用跨连接 auth handoff 得到结论：静态 v2_template auth 只得到 s252 3561B/offset12=0 的 limited session；终端现场 auth 得到 3129B/offset12=2 的 full-auth session（挑战程序 480/288），但 full-auth 后 native sync 仍被关闭。第二个阻塞项已收敛到 full-auth sync 构造，详见报告。
+2026-12-29 原生连接测试暴露了一个新的关键结论：终端 6416 的有效 command 108 是 `HMAC-SHA256(key=32B source32, msg=800B record)`，而当前 Tongpin 提交 `ab36e4e` 把它改成了反向；隔离终端 KAT 和进程内修正测试见 [NATIVE_CONNECT_FINDINGS.md](NATIVE_CONNECT_FINDINGS.md)。即使修正方向，原生 108 仍被服务端关闭：终端侧 0.01 XAUUSD 已成功成交并平仓，但原生 XAUUSD、终端真实 LZO envelope、fresh auth/hello/sync 和 K1/S2 更新测试都被关闭。进一步用跨连接 auth handoff 得到结论：静态 v2_template auth 只得到 s252 3561B/offset12=0 的 limited session；终端现场 auth 得到 3129B/offset12=2 的 full-auth session（挑战程序 480/288），但 full-auth 后 native sync 仍被关闭。第二个阻塞项已收敛到 full-auth sync 构造。另测用户提供的 5060920701（MA DEMO3 / JPY）：终端模板自身 s252 4257B/flag 2 为 full auth，但原生静态登录 s252 4257B/flag 0 且继续被关闭，表现与旧账号相同，暂不支持账号权限问题。
 
 ## 文件
 

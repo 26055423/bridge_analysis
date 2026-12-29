@@ -1,0 +1,87 @@
+"""Native 6416 login/trade test with account 5060920701's own captured template."""
+import hashlib
+import hmac
+import inspect
+import json
+import os
+import re
+import struct
+import sys
+import textwrap
+import time
+
+sys.path.insert(0, r'D:\Projects\Tongpin\bridge\native_mt5')
+sys.stdout.reconfigure(encoding='utf-8', errors='replace')
+import mt5native
+
+BASE = os.path.dirname(os.path.abspath(__file__))
+cred = {}
+for line in open(r'D:\Projects\mt5_6416_probe\mt5_demo3.ini', encoding='utf-8', errors='replace'):
+    if '=' in line:
+        k, v = line.split('=', 1)
+        cred[k.strip().lower()] = v.strip()
+login = int(cred['login']); password = cred['password']
+profile = json.load(open(r'D:\Projects\Tongpin\bridge\native_mt5\native_profile_6416.json', encoding='utf-8'))
+demo3 = json.load(open(os.path.join(BASE, 'demo3_v2_template.json'), encoding='utf-8'))
+template = demo3['v2_template']
+
+cap = []
+orig_decrypt = mt5native.startup_decrypt
+def wrap_decrypt(payload, key=None):
+    out = orig_decrypt(payload) if key is None else orig_decrypt(payload, key)
+    if len(out) == 102 or len(out) > 1000:
+        cap.append((len(out), bytes(out)))
+    return out
+mt5native.startup_decrypt = wrap_decrypt
+
+src = inspect.getsource(mt5native.MT5Session._login_v2)
+src = textwrap.dedent(src)
+src = src.replace('if len(s252) != 3561:', 'if len(s252) < 1000:')
+src = src.replace('len(sync) != 1028', 'len(sync) != 722')
+ns = dict(mt5native.__dict__)
+exec(src, ns)
+mt5native.MT5Session._login_v2 = ns['_login_v2']
+
+s = mt5native.MT5Session('116.62.120.28', 1950, login, password,
+                         6416, 6416, 'MetaQuotes-Demo', profile['environment'], timeout=60.0)
+s.v2_template = template
+try:
+    s.login()
+    print('login_ok', True, flush=True)
+    for ln, b in cap:
+        if ln > 1000:
+            print('s252_len', ln, 'flag12', int.from_bytes(b[12:16], 'little'), 'head32', b[:32].hex(), flush=True)
+    print('source32', s.trade_key.hex()[:16], 'summary', json.dumps(s.summary(), ensure_ascii=False), flush=True)
+
+    plain = open(os.path.join(BASE, 'terminal_aapl_108_0.bin'), 'rb').read()
+    env = open(os.path.join(BASE, 'terminal_aapl_108_0_enc.bin'), 'rb').read()
+    record = bytearray(plain[1:801])
+    struct.pack_into('<Q', record, 72, login)
+    new_rid = int(time.time() * 1000) % 2_000_000_000 or 1
+    struct.pack_into('<i', record, 0, new_rid)
+    old_sig = plain[-32:]; tlv = plain[801:806]
+    sig = hmac.new(s.trade_key, bytes(record), hashlib.sha256).digest()
+    new_plain = b'\x00' + bytes(record) + tlv + sig
+    patched = bytearray(env)
+    for old, new in ((struct.pack('<Q', 10014273545), struct.pack('<Q', login)),
+                     (plain[1:5], record[:4]), (old_sig, sig)):
+        pos = bytes(patched).find(old)
+        if pos < 0:
+            raise SystemExit('literal not found for patch')
+        patched[pos:pos + len(old)] = new
+    if mt5native.decompress_payload(bytes(patched)) != new_plain:
+        raise SystemExit('patched LZO mismatch')
+    seq = s._take_sequence()
+    s.sock.sendall(bytes([108]) + struct.pack('<iHH', len(patched), seq, mt5native.FINAL | mt5native.COMPRESSED) +
+                   s.tx.encrypt(bytes(patched)))
+    result = s.wait_trade_result(new_rid, timeout=30)
+    print('trade_result', {k: result.get(k) for k in
+                           ('request_id', 'status', 'deal', 'ticket', 'volume', 'price', 'comment')}, flush=True)
+    print('positions_after', len(s.state.get('positions', [])), 'orders_after', len(s.state.get('orders', [])), flush=True)
+except Exception as exc:
+    print('failed', type(exc).__name__, str(exc)[:500], flush=True)
+    for ln, b in cap:
+        if ln > 1000:
+            print('unexpected_s252', ln, 'flag12', int.from_bytes(b[12:16], 'little'), 'head32', b[:32].hex(), flush=True)
+finally:
+    s.close()

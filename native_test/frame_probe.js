@@ -85,18 +85,24 @@ else {
     onEnter(args) {
       const ctx = this.context;
       this.buf = ctx.rcx; this.len = ctx.rdx.toInt32();
-      this.isS252 = (this.len === 3561);
+      this.isS252 = (this.len > 1000);
       this.isS251 = (this.len === 102);
+      this.isSmall = (this.len === 128 || this.len === 268);
+      if (this.isSmall) this.inHex = hexAt(this.buf, this.len);
     },
     onLeave(retval) {
       if (this.isS252) {
         send({event:'S252', tid:Process.getCurrentThreadId(), len:this.len,
               sessionKey:hexAt(this.buf.add(480),256), preF:hexAt(this.buf.add(788),128),
-              s252Hex:hexAt(this.buf,3561)});
+              s252Hex:hexAt(this.buf,this.len)});
       }
       if (this.isS251) {
         send({event:'S251', tid:Process.getCurrentThreadId(), len:this.len,
               s251Hex:hexAt(this.buf,102)});
+      }
+      if (this.isSmall) {
+        send({event:'T_SMALL', tid:Process.getCurrentThreadId(), len:this.len,
+              inHex:this.inHex, outHex:hexAt(this.buf,this.len)});
       }
     }
   });
@@ -126,6 +132,20 @@ else {
     },
     onLeave(retval) {
       if (this.capture) send({event:'HMAC_OUT', tid:this.tid, sigHex:this.out ? hexAt(this.out,32) : null});
+    }
+  });
+  Interceptor.attach(base.add(0xfa16f0), {
+    onEnter(args) {
+      const ctx = this.context;
+      this.buf = ctx.rcx; this.len = ctx.rdx.toInt32();
+      this.isSmall = (this.len === 128 || this.len === 268);
+      if (this.isSmall) this.inHex = hexAt(this.buf, this.len);
+    },
+    onLeave() {
+      if (this.isSmall) {
+        send({event:'T16_SMALL', tid:Process.getCurrentThreadId(), len:this.len,
+              inHex:this.inHex, outHex:hexAt(this.buf,this.len)});
+      }
     }
   });
   send({event:'frame_probe_ready'});
