@@ -321,8 +321,24 @@ Frida 捕获：
 - 结论：**auth 请求已经可以从零生成**（challenge + 完整 hash + 随机 S2/其余字段）；auth 模板不再需要。当前剩余静态内容只有 **hello 128B** 和 **sync 722B** 两个模板。
 - 下一步：随机化/构造 hello（并定位其中必须固定的字段），然后从 TLV 结构从零构造 sync。
 
+## Follow-up 14（去模板目标 round 1）：hello 也可随机生成，只剩少数协议常量
+
+- 在无 terminal/Frida/proxy 条件下，继续保持 auth 其余字段全随机，并把 hello 的随机区域替换为新随机值：
+  - 随机：`hello[0:8]`、`hello[9]`、`hello[14:16]`、`hello[48:128]`；
+  - 固定：`hello[8]=0`、`hello[10:14]=10 19 4d 51`、`hello[16:24]=login LE8`、`hello[24:32]=0`、`hello[32:48]=52ec3978fac915737cad7a5e3e0b52ce`；
+  - 结果仍 full 登录（`s252=4257B/flag=2`）并完成 XAUUSD 0.01 开平仓。
+- 对照失败：
+  - 全 hello 随机（仅保留 login/zeros）：server closed；
+  - 保留 `[8:16]`、随机 `[32:48]`：server closed；
+  - 随机 `[8:16]`、保留 `[32:48]`：server closed。
+- 因此 hello 仍需两个协议常量区域：`[8:16]` 的固定位（`00 ?? 10 19 4d 51 ?? ??`）和 `[32:48]` 的 16B 常量；其余字段可随机生成。当前静态模板只剩 **sync 722B**。
+- 下一步：按 TLV 从零构造 sync（tag 34/39/108/139/25/22/24/132/127/7/40/103/17/88/134），不再依赖 722B 截图。
+
 ## 产物
 
+- [`native_test/scratch_auth_hello_progress.json`](native_test/scratch_auth_hello_progress.json) — auth/hello 从零生成进度与失败对照
+- [`native_test/test_demo3_fresh_hello.py`](native_test/test_demo3_fresh_hello.py) — hello 随机区域 + auth 随机 + sync 模板成功测试
+- [`native_test/test_demo3_fresh_hello_all.py`](native_test/test_demo3_fresh_hello_all.py)、[`native_test/test_demo3_hello_varA.py`](native_test/test_demo3_hello_varA.py)、[`native_test/test_demo3_hello_varB.py`](native_test/test_demo3_hello_varB.py) — hello 常量定位失败对照
 - [`native_test/standalone_random_auth_xauusd_result.json`](native_test/standalone_random_auth_xauusd_result.json) — auth 其余字段全随机、无 terminal 的 XAUUSD 结果
 - [`native_test/test_demo3_auth_random.py`](native_test/test_demo3_auth_random.py) — auth 模板字段全随机化测试脚本
 - [`native_test/standalone_xauusd_result.json`](native_test/standalone_xauusd_result.json) — 无 terminal/Frida/proxy 的 native XAUUSD 开平仓结果

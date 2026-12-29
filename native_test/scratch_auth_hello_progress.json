@@ -1,0 +1,38 @@
+{
+  "account": 5060920701,
+  "terminal_processes_running": 0,
+  "frida_used": false,
+  "proxy_used": false,
+  "auth_scratch_success": true,
+  "auth_random_fields": [
+    "auth[0:8]",
+    "auth[56:72] S2",
+    "auth[72:80]",
+    "auth[96:268]"
+  ],
+  "hello_scratch_success": true,
+  "hello_random_fields": [
+    "hello[0:8]",
+    "hello[9]",
+    "hello[14:16]",
+    "hello[48:128]"
+  ],
+  "hello_required_constants": {
+    "hello[8:16]": "00 ?? 10 19 4d 51 ?? ?? (only fixed bytes 8=0 and 10:14=10 19 4d 51; 9/14/15 random)",
+    "hello[16:24]": "login LE8",
+    "hello[24:32]": "zeros",
+    "hello[32:48]": "52ec3978fac915737cad7a5e3e0b52ce"
+  },
+  "hello_failures": {
+    "all_random_except_login_zeros": "server closed",
+    "random_32_48_keep_8_16": "server closed",
+    "random_8_16_keep_32_48": "server closed"
+  },
+  "successful_login": {
+    "s252_len": 4257,
+    "s252_flag12": 2,
+    "xauusd_roundtrip": "status 10009 open/close, final flat"
+  },
+  "remaining_static": "sync 722B template",
+  "note": "Auth and hello are now generated from scratch except protocol constants; sync template still static."
+}
