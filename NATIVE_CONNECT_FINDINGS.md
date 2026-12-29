@@ -213,6 +213,8 @@ Frida 捕获：
   - 旧 terminal hello/auth 对 + 完整 hash/S2 随机 → server closed；
   - 新 terminal hello + 静态 auth + 完整 hash → server closed。
   - 在 terminal 进程仍运行、使用其刚捕获的 fresh hello 时，静态 auth + 完整 hash/S2 随机/head/f72 随机/tail 清零仍 -> server closed（该 terminal 的 s251 改写因无 native_s1 超时，但其 hello 是实时捕获的）。因此“仅仅 hello 新鲜/terminal 活跃”也不足以解释静态 auth 的失败。
+  - 反向测试：terminal 现场 auth + **profile hello**（hello 与 auth 来源不同）仍 -> s252 3489B / flag=2 full。因此 server 不要求 hello 与 auth 的固定 client ID 相同；问题确实在 auth 请求本身。
+  - 静态 profile hello/auth + 完整 hash + S2/head/f72 随机 + tail 清零仍 -> server closed。已知字段中，challenge/full-hash 之外的单字段随机/清零都不影响 terminal auth 的 full 结果；但整套静态 auth 仍不通过，说明还存在终端生成 auth 的**会话/客户端身份绑定**（还没有定位到显式字段）或我们未识别的 auth 生成逻辑。仅靠拼装已知字段尚不足以独立登录。
 - 因此目前还剩 **hello/auth 的新鲜度或配对校验**（以及可能的其他服务端状态）没有复现；不能把“改成 32B hash”当作 standalone 已完成。下一步需要隔离：同一新 hello 下，terminal auth 与静态 auth 的差异字段，找出导致 close 的剩余约束；然后再处理 full-auth sync（目前仍依赖终端生成的 sync）。
 - 当前 Tongpin 源码仍只写 `auth[24:40]`；即使只做最小修正，至少也要把 `[24:56]` 写成完整 SHA256(D||S1)。
 
