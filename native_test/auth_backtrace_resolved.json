@@ -1,0 +1,52 @@
+{
+  "module": "terminal64.exe",
+  "module_base": "0x7ff74d810000",
+  "auth_frame": "AUTH_FRAME 268B normal terminal login (account 5060920701)",
+  "backtrace": [
+    {
+      "address": "0x7ff74eb90d6d",
+      "rva": "0x1380d6d",
+      "note": "0x427d303 is in .cod0 (VM); other frames in .text network send/loop"
+    },
+    {
+      "address": "0x7ff74eb908fb",
+      "rva": "0x13808fb",
+      "note": "0x427d303 is in .cod0 (VM); other frames in .text network send/loop"
+    },
+    {
+      "address": "0x7ff751a8d303",
+      "rva": "0x427d303",
+      "note": "0x427d303 is in .cod0 (VM); other frames in .text network send/loop"
+    },
+    {
+      "address": "0x7ff74eb8519d",
+      "rva": "0x137519d",
+      "note": "0x427d303 is in .cod0 (VM); other frames in .text network send/loop"
+    },
+    {
+      "address": "0x7ff74eb9237b",
+      "rva": "0x138237b",
+      "note": "0x427d303 is in .cod0 (VM); other frames in .text network send/loop"
+    },
+    {
+      "address": "0x7ff74eb91d55",
+      "rva": "0x1381d55",
+      "note": "0x427d303 is in .cod0 (VM); other frames in .text network send/loop"
+    },
+    {
+      "address": "0x7ff74eb98863",
+      "rva": "0x1388863",
+      "note": "0x427d303 is in .cod0 (VM); other frames in .text network send/loop"
+    },
+    {
+      "address": "0x7ff74eb987ad",
+      "rva": "0x13887ad",
+      "note": "0x427d303 is in .cod0 (VM); other frames in .text network send/loop"
+    },
+    {
+      "address": "0x7ff74f2fe9db",
+      "rva": "0x1aee9db",
+      "note": "0x427d303 is in .cod0 (VM); other frames in .text network send/loop"
+    }
+  ]
+}

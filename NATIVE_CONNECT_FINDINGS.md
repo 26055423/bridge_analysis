@@ -232,8 +232,20 @@ Frida 捕获：
 - 已进一步定位：把 `_J_WRAP_V2` 从 `0x4367468243407` 改成 `0x4367468243443`（即 XOR 0x44）后，用同一 S1/s252 计算得到 `extended = 0xca01f7f3d435130b`，与 terminal sync 的 tag134 完全一致；tag88 也仍一致。因此 0x44 偏差来自 `_J_WRAP_V2` 常量，而不是 f35 求解器。
 - 静态 auth 仍然被服务器 close；因此独立 native 登录还差 auth 请求的剩余绑定。
 
+## Follow-up 8（auth 生成路径定位）：auth 发送调用栈进入 `.cod0` VM
+
+- 用普通 terminal 登录（账号 5060920701）在 `send`/`WSASend` 处抓取 268B AUTH_FRAME 的调用栈，模块基址 `terminal64.exe = 0x7ff74d810000`。解析后的终端的帧：
+  - `.text` 网络发送/循环：`0x1380d6d`、`0x13808fb`、`0x137519d`、`0x138237b`、`0x1381d55`、`0x1388863`、`0x13887ad`、`0x1aee9db`
+  - **`.cod0` VM：`0x427d303`**（位于 268B auth 发送调用链上）
+- `.cod0` 是 VM/虚拟化代码区，不能用普通 x86 反汇编直接读；auth 请求的生成逻辑很可能在该 VM 内。这解释了为什么：
+  - Windows CryptoAPI sign hook 没看到 auth 生成调用；
+  - 只拼装已知字段无法让静态 auth 通过（VM 内还有未显式化的生成/绑定状态）。
+- 下一步需要用 Stalker/VM 执行跟踪从 `.cod0` 的 `0x427d303` 附近回溯 auth 268B 的写入，或者找到 VM 中 auth 生成函数的内部实现。
+- 本轮仍未实现独立 auth；sync 的 native 修复已在此前完成。
+
 ## 产物
 
+- [`native_test/auth_backtrace.js`](native_test/auth_backtrace.js)、[`native_test/spawn_auth_backtrace.py`](native_test/spawn_auth_backtrace.py)、[`native_test/auth_backtrace_resolved.json`](native_test/auth_backtrace_resolved.json) — terminal auth 发送调用栈和 `.cod0` VM 定位
 - [`native_test/test_sync_tag134.py`](native_test/test_sync_tag134.py)、[`native_test/sync_tag134_result.json`](native_test/sync_tag134_result.json) — tag134 修正后的 full-auth native sync 证据
 - [`native_test/auth_three_fresh.bin`](native_test/auth_three_fresh.bin) — 三个 fresh terminal auth 对照
 - [`native_test/spawn_terminal_auth_direct.py`](native_test/spawn_terminal_auth_direct.py) — 无 proxy 的 terminal auth 捕获 + 字段篡改
