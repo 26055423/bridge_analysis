@@ -1,0 +1,45 @@
+{
+  "account": 5060920701,
+  "terminal_processes_running": 0,
+  "frida_used": false,
+  "proxy_used": false,
+  "uses_v2_template_file": false,
+  "uses_native_profile_file": false,
+  "dynamic": [
+    "hello random fields",
+    "auth random fields and S2",
+    "auth challenge/full hash",
+    "sync entries 34/39/22/24/40/17/108 random",
+    "sync env os_ver/os_id/computer from current Windows",
+    "cert_company/cert_issuer/cert_serial random"
+  ],
+  "required_protocol_constants": {
+    "hello": "[8]=0, [10:14]=10 19 4d 51, [16:24]=login LE8, [24:32]=zeros, [32:48]=52ec3978fac915737cad7a5e3e0b52ce",
+    "auth": "[80:96]=16 zero bytes",
+    "sync": "tag25=0, tag103=12 zeros, tag132 empty; tag127 env keys with file=terminal64.exe/version=6416; tag139=login+8 zero; tag7/88/134 computed by native",
+    "crypto": "auth[24:56]=full SHA256(D||S1); J_WRAP_V2 extended ^ 0x44"
+  },
+  "login_ok": true,
+  "s252_len": 4257,
+  "s252_flag12": 2,
+  "synchronized": true,
+  "symbols": 13039,
+  "balance_before_trade": 98182.0,
+  "xauusd_open": {
+    "request_id": 512877487,
+    "status": 10009,
+    "deal": 59559610302,
+    "ticket": 59981267532,
+    "price": 3609.41
+  },
+  "xauusd_close": {
+    "request_id": 512877708,
+    "status": 10009,
+    "deal": 59559610313,
+    "ticket": 59981267543,
+    "price": 3609.16
+  },
+  "positions_after": [],
+  "orders_after": [],
+  "note": "Final self-contained script: no v2_template/profile, no terminal/Frida/proxy; only necessary protocol constants remain."
+}

@@ -349,8 +349,32 @@ Frida 捕获：
   - 最终 0 positions / 0 orders。
 - 结论：静态 `v2_template` 依赖已经去除；hello/auth/sync 均可由 native 构造。仍硬编码的是协议常量/客户端环境字符串（包括 terminal 版本/证书信息/OS/computer 等），它们不是会话模板；如果要求连这些环境常量也必须从运行环境重新采集，需要另行处理（不改验证路径）。
 
+## Follow-up 16（最大化去常量）：动态环境、随机 tag、仅保留必要协议常量
+
+- 在 `test_from_scratch_full.py` 中进一步消除常量：
+  - sync tag **34/39/22/24/40/17/108** 全部改为随机；均验证可用；
+  - sync tag 127 的环境字段改为动态/随机：
+    - `file=terminal64.exe`、`version=6416` 为 build 常量；
+    - `os_ver` 由当前 Windows release/build 生成；
+    - `os_id` 读注册表 ProductId；
+    - `computer` 用本机 hostname 大写；
+    - `cert_company/cert_issuer/cert_serial` 随机生成，仍被服务端接受；
+  - hello 的随机区域、auth 的随机区域和 S2 继续新生成。
+- 验证结果（无 terminal/Frida/proxy）：
+  - `login_ok=True`、`s252=4257B/flag=2`、`synchronized=True`、symbols=13039；
+  - XAUUSD 0.01 open `status=10009` 3609.41、close `status=10009` 3609.16；
+  - 最终 0 positions / 0 orders。
+- 仍必须保留的“协议常量/格式”：
+  - hello：`[8]=0`、`[10:14]=10 19 4d 51`、`[16:24]=login`、`[24:32]=zeros`、`[32:48]=52ec3978fac915737cad7a5e3e0b52ce`；
+  - auth：`[80:96]` 必须为 16 个零（随机化会 server closed）；
+  - sync：tag 25=0、tag 103=12 个零、tag 132 空值；tag 127 的环境键和 `file=terminal64.exe`/`version=6416`；tag 139=login+8 零；tag 7/88/134 由 native 计算；
+  - 另有 `auth[24:56]=完整 SHA256(D||S1)` 和 `_J_WRAP_V2` 的 `^ 0x44`。
+- 结论：账号密码相关的认证材料已全部可从零生成；剩余只是协议字段格式/客户端环境键/构建常量，没有会话模板依赖。
+
 ## 产物
 
+- [`native_test/test_from_scratch_full.py`](native_test/test_from_scratch_full.py) — 动态环境 + 随机 tag 的最终自包含测试
+- [`native_test/from_scratch_full_result.json`](native_test/from_scratch_full_result.json) — 最终自包含登录与 XAUUSD 结果
 - [`native_test/test_from_scratch.py`](native_test/test_from_scratch.py) — 不读取 v2_template/profile 的自包含 native 登录/交易测试
 - [`native_test/from_scratch_xauusd_result.json`](native_test/from_scratch_xauusd_result.json) — 自包含 from-scratch 登录与 XAUUSD 结果
 - [`native_test/test_demo3_scratch_sync.py`](native_test/test_demo3_scratch_sync.py) — 从 TLV 构造 sync 的中间验证
