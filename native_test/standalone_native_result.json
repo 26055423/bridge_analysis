@@ -1,0 +1,37 @@
+{
+  "account": 5060920701,
+  "terminal_processes_running": 0,
+  "frida_used": false,
+  "proxy_used": false,
+  "imports_tongpin": false,
+  "reads_terminal64_exe": false,
+  "reads_v2_template_file": false,
+  "reads_native_profile_file": false,
+  "reads_credentials_file": false,
+  "credentials_input": "MT5_LOGIN/MT5_PASSWORD environment variables",
+  "local_module": "D:\\Projects\\bridge_analysis\\native_client.py",
+  "generated_client_id": "60763f0b8c46e44638eb5c525b45ef44",
+  "login_ok": true,
+  "s252_len": 4257,
+  "s252_flag12": 2,
+  "synchronized": true,
+  "symbols": 13039,
+  "balance_before_trade": 97964.0,
+  "xauusd_open": {
+    "request_id": 515184567,
+    "status": 10009,
+    "deal": 59559890156,
+    "ticket": 59981557102,
+    "price": 3604.59
+  },
+  "xauusd_close": {
+    "request_id": 515185097,
+    "status": 10009,
+    "deal": 59559890196,
+    "ticket": 59981557144,
+    "price": 3604.49
+  },
+  "positions_after": [],
+  "orders_after": [],
+  "note": "Self-contained local native implementation; no Tongpin import, no terminal binary read, no template/profile file, no terminal/Frida/proxy."
+}

@@ -450,8 +450,29 @@ Frida 捕获：
   - 最终 0 positions / 0 orders。
 - 至此 static v2_template 和 hello client ID 字面量都已去掉；剩余是协议字段格式/校验规则。
 
+## Follow-up 22：完全自包含 native 客户端（无 Tongpin import、无 terminal 文件）
+
+- 新增本地库 [`native_client.py`](native_client.py)（从现有 native 协议实现复制到 bridge_analysis 并修正的关键版本）：
+  - `_J_WRAP_V2` 已修正为 `0x4367468243443`；
+  - `make_signed_trade_payload` 的 HMAC 方向修正为 `key=trade_key, msg=record`；
+  - 不导入 `D:\Projects\Tongpin` 下的任何模块。
+- 新增 [`native_test/standalone_from_scratch.py`](native_test/standalone_from_scratch.py)：
+  - 不读 `terminal64.exe`：file/version/cert/hello 固定 4B 全部作为 build 常量内置；
+  - 不读 `v2_template`/`native_profile` 文件；
+  - 不读 `.ini` 凭据文件：`MT5_LOGIN`、`MT5_PASSWORD` 从环境变量读取；
+  - client ID 运行时随机 15B + checksum；
+  - hello/auth/sync 全部内存构造。
+- 无 terminal/Frida/proxy 验证：
+  - `login_ok=True`、`s252=4257B/flag=2`、`synchronized=True`、symbols=13039；
+  - XAUUSD open `status=10009` 3604.59、close `status=10009` 3604.49；
+  - 最终 0 positions / 0 orders。
+- 说明：`standalone_from_scratch.py` 仍使用本地库的 `_login_v2` 源码进行运行时组装（in-memory template），还没有把自包含登录整理成正式的 `native_client` 方法；但运行时已经没有任何 Tongpin/terminal/template/profile 文件依赖。
+
 ## 产物
 
+- [`native_client.py`](native_client.py) — bridge_analysis 本地 native 协议库
+- [`native_test/standalone_from_scratch.py`](native_test/standalone_from_scratch.py) — 无静态文件依赖的自包含登录/XAUUSD 脚本
+- [`native_test/standalone_native_result.json`](native_test/standalone_native_result.json) — 自包含运行结果
 - [`native_test/from_scratch_full_result.json`](native_test/from_scratch_full_result.json) — 运行时生成 client ID 的最终登录/XAUUSD 结果
 - [`native_test/test_from_scratch_full.py`](native_test/test_from_scratch_full.py) — 已改为生成 checksum client ID 的最终自包含脚本
 - [`native_test/test_scratch_clientid_checksum.py`](native_test/test_scratch_clientid_checksum.py) — checksum-valid 随机 client ID 成功对照
