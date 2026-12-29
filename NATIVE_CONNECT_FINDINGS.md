@@ -222,8 +222,18 @@ Frida 捕获：
 - 因此目前还剩 **hello/auth 的新鲜度或配对校验**（以及可能的其他服务端状态）没有复现；不能把“改成 32B hash”当作 standalone 已完成。下一步需要隔离：同一新 hello 下，terminal auth 与静态 auth 的差异字段，找出导致 close 的剩余约束；然后再处理 full-auth sync（目前仍依赖终端生成的 sync）。
 - 当前 Tongpin 源码仍只写 `auth[24:40]`；即使只做最小修正，至少也要把 `[24:56]` 写成完整 SHA256(D||S1)。
 
+## Follow-up 7（goal round 6）：full-auth sync 已独立，标签 134 需 XOR 0x44
+
+- 用 terminal 现场 auth 得到 full-auth `s252 3489B / flag=2` 后，改回 **native profile sync 1028B**（不再使用 terminal 生成的 722B sync），但修正了 sync 的 tag 134：
+  - tag 88 的 `login_id` 与 native `login_value_wrapper_v2` 一致（`0x53b65f8c3e71cf95`）；
+  - terminal sync 的 tag 134 为 `0xca01f7f3d435130b`，native 计算为 `0xca01f7f3d435134f`，正好相差 `0x44`（XOR 和减法均为 0x44）；反推 f35 也正好差 0x44；
+  - 将 tag 134 修正为 `extended ^ 0x44` 后，native `login_ok = True`，s252 仍是 3489B/flag2，source32 正常，随后 AAPL command 108 返回 `status=10018`（Market closed），positions/orders 均为 0。
+- 这说明 **full-auth 的 command-12 sync 不再需要 terminal 生成**；当前 terminal 仅剩“生成 auth 请求”这一项依赖。`login_value_wrapper_v2` 的 extended/tag134 路径中有一个与 terminal 差 0x44 的常量/求解误差，后续应修正 `_J_WRAP_V2` 或 f35 求解。
+- 静态 auth 仍然被服务器 close；因此独立 native 登录还差 auth 请求的剩余绑定。
+
 ## 产物
 
+- [`native_test/test_sync_tag134.py`](native_test/test_sync_tag134.py)、[`native_test/sync_tag134_result.json`](native_test/sync_tag134_result.json) — tag134 修正后的 full-auth native sync 证据
 - [`native_test/auth_three_fresh.bin`](native_test/auth_three_fresh.bin) — 三个 fresh terminal auth 对照
 - [`native_test/spawn_terminal_auth_direct.py`](native_test/spawn_terminal_auth_direct.py) — 无 proxy 的 terminal auth 捕获 + 字段篡改
 - [`native_test/test_hello_auth_factorial.py`](native_test/test_hello_auth_factorial.py)、[`native_test/test_fullhash_static.py`](native_test/test_fullhash_static.py)、[`native_test/test_terminalpair_static.py`](native_test/test_terminalpair_static.py)、[`native_test/test_freshhello_static.py`](native_test/test_freshhello_static.py) — 静态 auth/full-hash/hello 组合测试

@@ -1,0 +1,11 @@
+{
+  "login_ok": true,
+  "s252_len": 3489,
+  "s252_flag12": 2,
+  "auth_source": "terminal handoff auth",
+  "sync_source": "native profile sync 1028",
+  "sync_tag134_fix": "extended ^ 0x44 (tag88 matched; terminal tag134 differed by 0x44)",
+  "aapl_trade_result_status": 10018,
+  "positions_after": 0,
+  "orders_after": 0
+}
