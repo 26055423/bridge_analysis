@@ -430,8 +430,32 @@ Frida 捕获：
 - 因此 client ID 不来自这些被删除的配置文件明文；在当前机器上，它要么由 **servers.dat 的加密/元数据**提供，要么由 **机器/二进制**派生。仍未区分这两种。
 - 下一步可做：换一台机器或换一个服务器列表，比较 client ID；或在 12KB 运行时服务器对象中追踪 client ID 是如何从 `servers.dat`/机器数据产生的。
 
+## Follow-up 21（完成）：client ID 是带校验和的 16B hardware-ID 格式，可随机生成
+
+- 检查两个已知 client ID：
+  - 当前：`52ec3978fac915737cad7a5e3e0b52ce`
+  - 旧 profile：`3bb41df52b4296b6ba43e792e5a1b808`
+  - 两者都满足：`byte[0] == sum(byte[1:16]) & 0xff`。
+- 对照测试：
+  - 随机 16B（不修正校验位）→ auth 阶段 `server closed`；
+  - 随机 16B 后把 `byte[0]` 设为 `sum(byte[1:]) & 0xff` → **full 登录成功**；
+  - 旧 profile 的 `3bb4...` 也能 full 登录并完成 XAUUSD。
+- 因此 client ID 不是服务端要求的固定设备 ID，也不是必须在 PE/配置中存在的常量；服务端实际要求的是带这个校验和的 16B hardware-ID 格式。生成方式：
+  - 随机 15B；
+  - `byte[0] = sum(random15) & 0xff`。
+- 已从 [`native_test/test_from_scratch_full.py`](native_test/test_from_scratch_full.py) 删除 `52ec...` 字面量，改为运行时生成。再次验证（无 terminal/Frida/proxy）：
+  - 生成 client ID：`1f9c4476d581a079fb4b07aac318cabe`
+  - `login_ok=True`、`s252=4257B/flag=2`、`synchronized=True`、symbols=13039；
+  - XAUUSD open `status=10009` 3608.36、close `status=10009` 3608.17；
+  - 最终 0 positions / 0 orders。
+- 至此 static v2_template 和 hello client ID 字面量都已去掉；剩余是协议字段格式/校验规则。
+
 ## 产物
 
+- [`native_test/from_scratch_full_result.json`](native_test/from_scratch_full_result.json) — 运行时生成 client ID 的最终登录/XAUUSD 结果
+- [`native_test/test_from_scratch_full.py`](native_test/test_from_scratch_full.py) — 已改为生成 checksum client ID 的最终自包含脚本
+- [`native_test/test_scratch_clientid_checksum.py`](native_test/test_scratch_clientid_checksum.py) — checksum-valid 随机 client ID 成功对照
+- [`native_test/test_scratch_clientid_old.py`](native_test/test_scratch_clientid_old.py) — 旧 profile client ID 成功对照
 - [`native_test/clientid_fresh_tests.json`](native_test/clientid_fresh_tests.json) — fresh install 配置剥离结果
 - [`native_test/attach_scan_clientid.py`](native_test/attach_scan_clientid.py) — 附着进程内存扫描脚本
 - [`native_test/clientid_findings.json`](native_test/clientid_findings.json) — client ID 搜索/内存实验结论

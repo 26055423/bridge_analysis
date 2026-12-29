@@ -54,7 +54,10 @@ _hello[8] = 0
 _hello[10:14] = bytes.fromhex(_TERM['hello_fixed_10194d51_hex'])
 _hello[16:24] = struct.pack('<Q', login)
 _hello[24:32] = b'\x00' * 8
-_hello[32:48] = bytes.fromhex('52ec3978fac915737cad7a5e3e0b52ce')
+_cid = bytearray(os.urandom(16))
+_cid[0] = sum(_cid[1:]) & 0xff
+_hello[32:48] = bytes(_cid)
+print('generated_client_id', bytes(_cid).hex(), flush=True)
 _auth = bytearray(os.urandom(268))
 _auth[80:96] = b'\x00' * 16
 def _tlv(tag, value):
