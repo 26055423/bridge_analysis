@@ -30,13 +30,23 @@ try:
     _os_id = str(winreg.QueryValueEx(_k, 'ProductId')[0])
 except Exception:
     _os_id = ''
-_os_ver = f'Windows {platform.release()} build {sys.getwindowsversion().build}'
-_computer = socket.gethostname().upper()
-_env_text = (f'file=terminal64.exe\tversion=6416\tcert_company=MetaQuotes Ltd.\t'
-             f'cert_issuer={"Y"*34}\t'
-             f'cert_serial={os.urandom(17).hex()}\t'
+def _fit(value, width):
+    text = str(value)
+    return (text + 'X' * width)[:width]
+_os_ver = _fit(f'Windows {platform.release()} build {sys.getwindowsversion().build:05d}', 22)
+_os_id = _fit(_os_id, 23)
+_computer = _fit(socket.gethostname().upper(), 10)
+_cert_company = _fit('MetaQuotes Ltd.', 15)
+_cert_issuer = _fit('Y' * 34, 34)
+_cert_serial = os.urandom(17).hex()
+_env_text = (f'file=terminal64.exe\tversion=6416\tcert_company={_cert_company}\t'
+             f'cert_issuer={_cert_issuer}\t'
+             f'cert_serial={_cert_serial}\t'
              f'os_ver={_os_ver}\tos_id={_os_id}\tcomputer={_computer}\t')
 _env = (_env_text + '\x00').encode('utf-16le')
+if len(_env) != 474:
+    raise SystemExit(f'unexpected generated environment length {len(_env)}')
+print('dynamic_env_len', len(_env), flush=True)
 _hello = bytearray(os.urandom(128))
 _hello[8] = 0
 _hello[10:14] = bytes.fromhex('10194d51')

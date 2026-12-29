@@ -371,9 +371,19 @@ Frida 捕获：
   - 另有 `auth[24:56]=完整 SHA256(D||S1)` 和 `_J_WRAP_V2` 的 `^ 0x44`。
 - 结论：账号密码相关的认证材料已全部可从零生成；剩余只是协议字段格式/客户端环境键/构建常量，没有会话模板依赖。
 
+## Follow-up 17：定长环境与可移植性修正
+
+- 最终脚本增加了定长归一化：环境总长恒为 474B，`os_ver` 22B、`os_id` 23B、`computer` 10B；不足补 `X`，超出截断，因此换 hostname/系统字段长度不会改变 sync 的 722B 总长。
+- 仍使用 build 常量 `cert_company=MetaQuotes Ltd.`、`cert_issuer=Y*34`；`cert_serial` 随机 34 hex。实验中把 `cert_company` 改为 `Z*15` 并同时随机化 sync 非必需 tag 会导致 sync 阶段关闭，因此最终保留 build 的 company 值；这属于客户端/构建常量，不是会话模板。
+- 定长动态环境 + 随机 hello/auth/sync tag 后再次验证（无 terminal/Frida/proxy）：
+  - `login_ok=True`、`s252=4257B/flag=2`、`synchronized=True`、symbols=13039；
+  - XAUUSD open `status=10009` 3611.27、close `status=10009` 3611.12；
+  - 最终 0 positions / 0 orders。
+- 这样剩余常量收敛为：hello 固定位/client ID、auth 零区、sync tag25/tag103/tag132、环境键/file/version/cert_company/cert_issuer 等 build/协议常量。
+
 ## 产物
 
-- [`native_test/test_from_scratch_full.py`](native_test/test_from_scratch_full.py) — 动态环境 + 随机 tag 的最终自包含测试
+- [`native_test/test_from_scratch_full.py`](native_test/test_from_scratch_full.py) — 定长动态环境 + 随机 tag 的最终自包含测试
 - [`native_test/from_scratch_full_result.json`](native_test/from_scratch_full_result.json) — 最终自包含登录与 XAUUSD 结果
 - [`native_test/test_from_scratch.py`](native_test/test_from_scratch.py) — 不读取 v2_template/profile 的自包含 native 登录/交易测试
 - [`native_test/from_scratch_xauusd_result.json`](native_test/from_scratch_xauusd_result.json) — 自包含 from-scratch 登录与 XAUUSD 结果

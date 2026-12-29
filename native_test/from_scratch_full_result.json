@@ -10,13 +10,14 @@
     "auth random fields and S2",
     "auth challenge/full hash",
     "sync entries 34/39/22/24/40/17/108 random",
-    "sync env os_ver/os_id/computer from current Windows",
-    "cert_company/cert_issuer/cert_serial random"
+    "sync env os_ver/os_id/computer dynamic with fixed-width normalization",
+    "cert_serial random"
   ],
   "required_protocol_constants": {
     "hello": "[8]=0, [10:14]=10 19 4d 51, [16:24]=login LE8, [24:32]=zeros, [32:48]=52ec3978fac915737cad7a5e3e0b52ce",
     "auth": "[80:96]=16 zero bytes",
-    "sync": "tag25=0, tag103=12 zeros, tag132 empty; tag127 env keys with file=terminal64.exe/version=6416; tag139=login+8 zero; tag7/88/134 computed by native",
+    "sync": "tag25=0, tag103=12 zeros, tag132 empty; tag127 env keys with file=terminal64.exe/version=6416 and cert_company=MetaQuotes Ltd.; tag139=login+8 zero; tag7/88/134 computed by native",
+    "environment": "fixed 474-byte length (os_ver 22, os_id 23, computer 10); cert_issuer Y*34; cert_serial random 34 hex",
     "crypto": "auth[24:56]=full SHA256(D||S1); J_WRAP_V2 extended ^ 0x44"
   },
   "login_ok": true,
@@ -24,22 +25,22 @@
   "s252_flag12": 2,
   "synchronized": true,
   "symbols": 13039,
-  "balance_before_trade": 98182.0,
+  "balance_before_trade": 98141.0,
   "xauusd_open": {
-    "request_id": 512877487,
+    "request_id": 512959819,
     "status": 10009,
-    "deal": 59559610302,
-    "ticket": 59981267532,
-    "price": 3609.41
+    "deal": 59559619891,
+    "ticket": 59981277373,
+    "price": 3611.27
   },
   "xauusd_close": {
-    "request_id": 512877708,
+    "request_id": 512960042,
     "status": 10009,
-    "deal": 59559610313,
-    "ticket": 59981267543,
-    "price": 3609.16
+    "deal": 59559619977,
+    "ticket": 59981277468,
+    "price": 3611.12
   },
   "positions_after": [],
   "orders_after": [],
-  "note": "Final self-contained script: no v2_template/profile, no terminal/Frida/proxy; only necessary protocol constants remain."
+  "note": "Final portable self-contained script: fixed-width dynamic environment, random auth/hello/sync tags, no v2_template/profile, no terminal/Frida/proxy."
 }
