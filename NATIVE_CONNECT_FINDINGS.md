@@ -417,8 +417,23 @@ Frida 捕获：
   - 尚未用 hardware watchpoint/Stalker 抓到 client ID 的运行时生成/解密点。
 - 结论：client ID 是必需的客户端常量，不在 PE/配置文件中以明文存在，只在登录后内存中出现；更可能来自加密持久化或运行时生成。来源尚未最终定位，继续需要硬件 watchpoint/Stalker 或可用的 fresh install。
 
+## Follow-up 20：fresh install 配置剥离对照
+
+- 使用最小配置的新 portable install 进行配置剥离，并抓取 hello 解密得到 client ID：
+  - 完整 probe config 副本：`52ec...`
+  - 去掉 `accounts.dat`：`52ec...`
+  - 去掉 `terminal.ini`：`52ec...`
+  - 只保留 `servers.dat + dnsperf.dat + agents.dat + certificates`：`52ec...`
+  - 只保留 `servers.dat`：`52ec...`
+- 同时删除 `common.ini`、`settings.ini`、`hotkeys.ini`、`assistant.ini` 后仍得到同一个 client ID。
+- `servers.dat` 中不含 client ID 的原始/ASCII/UTF-16 明文。
+- 因此 client ID 不来自这些被删除的配置文件明文；在当前机器上，它要么由 **servers.dat 的加密/元数据**提供，要么由 **机器/二进制**派生。仍未区分这两种。
+- 下一步可做：换一台机器或换一个服务器列表，比较 client ID；或在 12KB 运行时服务器对象中追踪 client ID 是如何从 `servers.dat`/机器数据产生的。
+
 ## 产物
 
+- [`native_test/clientid_fresh_tests.json`](native_test/clientid_fresh_tests.json) — fresh install 配置剥离结果
+- [`native_test/attach_scan_clientid.py`](native_test/attach_scan_clientid.py) — 附着进程内存扫描脚本
 - [`native_test/clientid_findings.json`](native_test/clientid_findings.json) — client ID 搜索/内存实验结论
 - [`native_test/clientid_scan.js`](native_test/clientid_scan.js)、[`native_test/spawn_clientid_scan.py`](native_test/spawn_clientid_scan.py)、[`native_test/clientid_early_scan.js`](native_test/clientid_early_scan.js)、[`native_test/spawn_clientid_early.py`](native_test/spawn_clientid_early.py)、[`native_test/attach_dump_clientid.py`](native_test/attach_dump_clientid.py) — 内存扫描/抓取脚本
 - [`native_test/test_scratch_clientid_random.py`](native_test/test_scratch_clientid_random.py) — 随机 client ID 对照

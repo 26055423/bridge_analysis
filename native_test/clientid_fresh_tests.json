@@ -1,0 +1,39 @@
+{
+  "client_id_hex": "52ec3978fac915737cad7a5e3e0b52ce",
+  "tests": [
+    {
+      "config": "full probe config copy",
+      "result": "hello client ID 52ec..."
+    },
+    {
+      "config": "full config minus accounts.dat",
+      "result": "hello client ID 52ec..."
+    },
+    {
+      "config": "full config minus terminal.ini",
+      "result": "hello client ID 52ec..."
+    },
+    {
+      "config": "servers.dat + dnsperf.dat + agents.dat + certificates",
+      "result": "hello client ID 52ec..."
+    },
+    {
+      "config": "servers.dat only",
+      "result": "hello client ID 52ec..."
+    }
+  ],
+  "removed_files_that_do_not_change_id": [
+    "accounts.dat",
+    "terminal.ini",
+    "common.ini",
+    "settings.ini",
+    "hotkeys.ini",
+    "assistant.ini"
+  ],
+  "configs_left_in_min_success": [
+    "servers.dat"
+  ],
+  "not_raw_in_servers_dat": true,
+  "interpretation": "Same client ID persists when only servers.dat is present, and servers.dat does not contain the client ID raw. The ID is therefore either encrypted/metadata in servers.dat or machine/binary-derived; it is not stored in accounts.dat/terminal.ini/common.ini/settings.ini in plaintext.",
+  "next": "Distinguish servers.dat vs machine/binary by obtaining a different server list/client ID (another server or machine), or find the 12KB decrypted server object in memory and trace how the client ID is produced."
+}
