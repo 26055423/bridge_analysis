@@ -834,6 +834,11 @@ def parse_sync(stream: bytes, record_build: int) -> dict:
         raise ValueError("synchronization contains no account record")
     if r.remaining != 0:
         raise ValueError(f"{r.remaining} trailing bytes in synchronization")
+    if terms is not None and len(terms) >= 3148:
+        # build 6416 symbol-foundation "terms" block: currency (wchar[32], 64B)
+        # at 3080 and currency digits (int32) at 3144.
+        account["currency"] = _record_text(terms[3080:3080 + 64], 64)
+        account["currency_digits"] = struct.unpack_from("<i", terms, 3144)[0]
     account["account_read_only"] = bool(account["trade_flags"] & 8)
     return {
         "account": account,
