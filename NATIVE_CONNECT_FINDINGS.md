@@ -245,8 +245,24 @@ Frida 捕获：
 - 这说明 auth 的 full-hash 计算也在 VM 内：`0x427bc64`（SHA256 final 调用点）和 `0x427d303`（auth 发送调用点）是后续 VM 追踪的两个锚点。仍未能复现 VM 内生成/绑定的完整逻辑。
 - 本轮仍未实现独立 auth；sync 的 native 修复已在此前完成。
 
+## Follow-up 9：static auth 在“同账号 live terminal 活跃”时第一次拿到 full-auth
+
+- 账号 `5060920701`（MA DEMO3）的 live terminal PID 15580 保持登录；使用该账号自己的 hello/auth 模板，并把 `auth[24:56]` 更新为完整 SHA256(D_new||S1)，`auth[56:72]` 随机化后，native 静态登录拿到：
+  - `s252 = 4257B`
+  - `flag12 = 2`（full auth）
+  - 随后在旧 sync 722（未带 tag134 修正）处被关闭；但 **auth 已经是 full**。
+- 同一账号之前未更新 `auth[24:56]` 时只有 `s252 4257B / flag=0` limited，说明完整 hash 是必要修复。
+- 反向对照：
+  - 账号 `10014273545` 在**没有同账号已授权 terminal session** 时，静态 profile auth + 完整 hash 仍 `server closed`；
+  - 旧账号 terminal 进程连接着 1950 但尚未 authorized 时，静态 auth 仍 `server closed`；
+  - 旧账号用 terminal 现场 auth（terminal 进程连接活跃）则 full。
+- 这提出了一个更强的假设：server 可能在 full-auth 时要求 **同账号有活跃的、已授权的 terminal session**；静态 auth 本身正确也可能因缺少该 session 被拒。由于不能用 live terminal 做“关闭后对照”，也暂时无法让旧账号 terminal 完成授权，该假设尚未最终确认；但它比“字段遗漏”更能解释目前所有组合。
+- 若该假设成立，则“完全不依赖 terminal”在协议/服务端策略层不可实现；可实现的最优形态是“terminal 保持登录，native 独立完成 auth hash、sync、108”。需要用户确认是否允许短时停掉 live terminal 做无-terminal 对照，或提供第二个可授权的测试账号。
+
 ## 产物
 
+- [`native_test/test_demo3_fullhash.py`](native_test/test_demo3_fullhash.py) — 5060920701 静态 auth 完整 hash + 活跃 live terminal 测试
+- [`native_test/block443_only.js`](native_test/block443_only.js)、[`native_test/spawn_block443.py`](native_test/spawn_block443.py) — 只阻塞 443、允许 1950 的 terminal 测试辅助
 - [`native_test/auth_backtrace.js`](native_test/auth_backtrace.js)、[`native_test/spawn_auth_backtrace.py`](native_test/spawn_auth_backtrace.py)、[`native_test/auth_backtrace_resolved.json`](native_test/auth_backtrace_resolved.json) — terminal auth 发送调用栈和 `.cod0` VM 定位
 - [`native_test/sha_auth_probe.js`](native_test/sha_auth_probe.js)、[`native_test/sha_final_probe.js`](native_test/sha_final_probe.js)、[`native_test/spawn_sha_probe.py`](native_test/spawn_sha_probe.py)、[`native_test/spawn_auth_sha.py`](native_test/spawn_auth_sha.py)、[`native_test/auth_sha_backtrace_resolved.json`](native_test/auth_sha_backtrace_resolved.json) — auth full hash 的 SHA256 final 调用者和 VM 锚点
 - [`native_test/test_sync_tag134.py`](native_test/test_sync_tag134.py)、[`native_test/sync_tag134_result.json`](native_test/sync_tag134_result.json) — tag134 修正后的 full-auth native sync 证据
